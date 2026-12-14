@@ -31,7 +31,7 @@ def _sentences(answer: str) -> list[str]:
     return out
 
 
-def _norm(text: str) -> str:
+def normalize(text: str) -> str:
     """Lowercase, drop markdown emphasis, collapse whitespace, for quote matching."""
     return " ".join(re.sub(r"[*_`]", "", text).lower().split())
 
@@ -67,9 +67,9 @@ def check_answer(answer: str, retrieved: dict[str, dict]) -> list[str]:
             problems.append(f"Citation [{label}] does not match any passage retrieved in this run.")
 
     # 3. long quoted phrases must appear verbatim in a cited passage
-    source = _norm(" ".join(by_citation[c] for c in cited or by_citation))
+    source = normalize(" ".join(by_citation[c] for c in cited or by_citation))
     for quote in QUOTED.findall(answer):
-        if len(quote.split()) >= MIN_QUOTE_WORDS and _norm(quote) not in source:
+        if len(quote.split()) >= MIN_QUOTE_WORDS and normalize(quote) not in source:
             problems.append(f'Quoted text not found in the cited passages: "{quote[:80]}"')
 
     return problems
