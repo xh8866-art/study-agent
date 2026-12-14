@@ -1,0 +1,452 @@
+[
+  {
+    "id": "a01",
+    "type": "answerable",
+    "question": "What is the difference between a transformation and an action in Spark?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 3058,
+    "answer": "Transformations build the plan: `select`, `filter`, `withColumn`, `groupBy`, `join` [week1_spark_basics.md > Lazy evaluation]. Actions trigger execution: `count`, `collect`, `show`, `write` [week1_spark_basics.md > Lazy evaluation]. The notes do not explain the difference between transformations and actions beyond listing examples of each.",
+    "cited": [
+      "week1_spark_basics.md > Lazy evaluation"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 1
+  },
+  {
+    "id": "a02",
+    "type": "answerable",
+    "question": "What does the Spark driver do?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1659,
+    "answer": "The Spark driver runs your program, builds the execution plan, and schedules tasks [week1_spark_basics.md > Architecture]. The notes do not cover other aspects of the Spark driver's role.",
+    "cited": [
+      "week1_spark_basics.md > Architecture"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "a03",
+    "type": "answerable",
+    "question": "How many partitions does a Spark shuffle produce by default?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1645,
+    "answer": "By default, a Spark shuffle produces 200 partitions [week1_spark_basics.md > Partitions].",
+    "cited": [
+      "week1_spark_basics.md > Partitions"
+    ],
+    "refused": false,
+    "coverage_note": false,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "a04",
+    "type": "answerable",
+    "question": "Why should I prefer DataFrames over RDDs?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1671,
+    "answer": "You should prefer DataFrames over RDDs because the optimizer understands DataFrame operations and cannot see inside the Python functions used with RDDs [week1_spark_basics.md > DataFrames vs RDDs]. The notes do not cover other potential reasons for this preference.",
+    "cited": [
+      "week1_spark_basics.md > DataFrames vs RDDs"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "a05",
+    "type": "answerable",
+    "question": "When should I cache a DataFrame?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1559,
+    "answer": "You should cache a DataFrame when you reuse it several times, so Spark keeps it in memory instead of recomputing it [week1_spark_basics.md > Caching]. The notes do not cover the conditions or best practices for choosing when to cache versus not caching.",
+    "cited": [
+      "week1_spark_basics.md > Caching"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "a06",
+    "type": "answerable",
+    "question": "What is a DAG in Airflow?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1834,
+    "answer": "A DAG (directed acyclic graph) in Airflow is a set of tasks with dependencies between them, where no task can depend on itself through a loop [week2_airflow_orchestration.md > Core concepts].",
+    "cited": [
+      "week2_airflow_orchestration.md > Core concepts"
+    ],
+    "refused": false,
+    "coverage_note": false,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "a07",
+    "type": "answerable",
+    "question": "What does the Airflow scheduler do?",
+    "status": "answered",
+    "passed": false,
+    "reason": "expected citation [week2_airflow_orchestration.md > Components] missing; cited ['week2_airflow_orchestration.md > Schedules and runs']",
+    "tokens": 2892,
+    "answer": "A DAG has a schedule, for example daily, and each scheduled interval produces a **DAG run**, and each task inside it produces a **task instance** [week2_airflow_orchestration.md > Schedules and runs]. If `catchup` is enabled, Airflow creates runs for every interval it missed since the start date [week2_airflow_orchestration.md > Schedules and runs]. The notes do not cover how the Airflow scheduler decides when tasks run.",
+    "cited": [
+      "week2_airflow_orchestration.md > Schedules and runs"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 1
+  },
+  {
+    "id": "a08",
+    "type": "answerable",
+    "question": "What is idempotency and why does it matter for retries?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 2545,
+    "answer": "Idempotency is a property of a task where running it twice with the same inputs gives the same result as running it once [week2_airflow_orchestration.md > Idempotency]. This matters because retries and backfills re-run tasks [week2_airflow_orchestration.md > Idempotency]. A task that appends rows blindly will create duplicates on retry; a task that overwrites a date partition will not [week2_airflow_orchestration.md > Idempotency]. The notes do not explain the specific importance of idempotency for retries beyond its general importance for re-runs.",
+    "cited": [
+      "week2_airflow_orchestration.md > Idempotency"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 1
+  },
+  {
+    "id": "a09",
+    "type": "answerable",
+    "question": "Why shouldn't XComs be used to pass large datasets?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1612,
+    "answer": "XComs shouldn't be used to pass large datasets because they are stored in the metadata database and are not meant for large data [week2_airflow_orchestration.md > Passing data between tasks]. The notes do not cover the specific size limit or performance implications of using XComs with large datasets.",
+    "cited": [
+      "week2_airflow_orchestration.md > Passing data between tasks"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "a10",
+    "type": "answerable",
+    "question": "What is the grain of a fact table?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1751,
+    "answer": "The grain of a fact table is what one row of the fact table represents, for example \"one row per order line\" [week3_data_modeling.md > Grain]. The notes do not cover how to determine or choose the grain.",
+    "cited": [
+      "week3_data_modeling.md > Grain"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "a11",
+    "type": "answerable",
+    "question": "How does a type 2 slowly changing dimension keep history?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1712,
+    "answer": "A type 2 slowly changing dimension keeps history by adding a new row for the changed entity, with `valid_from`, `valid_to`, and a current-row flag, thus keeping full history and allowing each fact to join to the version that was true at the time [week3_data_modeling.md > Slowly changing dimensions]. The notes do not cover how to manage or query this history.",
+    "cited": [
+      "week3_data_modeling.md > Slowly changing dimensions"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "a12",
+    "type": "answerable",
+    "question": "Why are columnar formats fast for analytic queries?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1656,
+    "answer": "Columnar formats are fast for analytic queries because they store data by column instead of by row, allowing a query to read only the required columns, and similar values stored together compress well [week3_data_modeling.md > Columnar storage]. This is why it's also recommended to avoid SELECT * on columnar tables and instead select only the columns needed [week5_sql_performance_slides.pdf > page 6]. The notes do not explain the compression aspect in detail.",
+    "cited": [
+      "week3_data_modeling.md > Columnar storage",
+      "week5_sql_performance_slides.pdf > page 6"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "a13",
+    "type": "answerable",
+    "question": "What are the dimensions of data quality?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 3234,
+    "answer": "The dimensions of data quality include completeness, uniqueness, validity, consistency, and timeliness [week4_data_quality.docx > Dimensions of data quality].\nCompleteness means required values are present, with no unexpected nulls [week4_data_quality.docx > Dimensions of data quality].\nUniqueness means each entity appears once, so primary keys have no duplicates [week4_data_quality.docx > Dimensions of data quality].\nValidity means values match the expected type, format, and range [week4_data_quality.docx > Dimensions of data quality].\nConsistency means the same fact agrees across tables and systems [week4_data_quality.docx > Dimensions of data quality].\nTimeliness means data arrives and is refreshed when consumers expect it [week4_data_quality.docx > Dimensions of data quality].",
+    "cited": [
+      "week4_data_quality.docx > Dimensions of data quality"
+    ],
+    "refused": false,
+    "coverage_note": false,
+    "searches": 1,
+    "revisions": 1
+  },
+  {
+    "id": "a14",
+    "type": "answerable",
+    "question": "When is quarantining bad rows better than failing the run?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1727,
+    "answer": "Quarantining bad rows is better than failing the run when dealing with high-volume feeds where a few bad records are expected, as it allows good rows to continue processing while bad rows are sent to a separate table for review [week4_data_quality.docx > Fail loudly or quarantine]. The notes do not discuss other potential scenarios or considerations for choosing between these two approaches.",
+    "cited": [
+      "week4_data_quality.docx > Fail loudly or quarantine"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "a15",
+    "type": "answerable",
+    "question": "What is a hash join and when is it a good choice?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1694,
+    "answer": "A hash join is a join strategy that builds a hash table on the smaller input, making it a good choice for large unsorted inputs [week5_sql_performance_slides.pdf > page 4]. The notes do not cover the details of how a hash join works or other considerations for choosing a join strategy, such as data size and distribution.",
+    "cited": [
+      "week5_sql_performance_slides.pdf > page 4"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "a16",
+    "type": "answerable",
+    "question": "How can wrapping an indexed column in a function hurt a query?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1595,
+    "answer": "Wrapping an indexed column in a function can stop the index from being used, potentially hurting query performance [week5_sql_performance_slides.pdf > page 3]. The notes do not explain why this happens or provide further details on the impact.",
+    "cited": [
+      "week5_sql_performance_slides.pdf > page 3"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "p01",
+    "type": "partial",
+    "question": "Explain slowly changing dimension type 2, and how Delta Lake MERGE implements it.",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 3117,
+    "answer": "Slowly Changing Dimension (SCD) Type 2 is a method of handling changes to dimension attributes over time by adding a new row for the changed entity, with `valid_from`, `valid_to`, and a current-row flag, thus keeping a full history [week3_data_modeling.md > Slowly changing dimensions].\n\nI can't find how Delta Lake MERGE implements SCD Type 2 in your notes.",
+    "cited": [
+      "week3_data_modeling.md > Slowly changing dimensions"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 1
+  },
+  {
+    "id": "p02",
+    "type": "partial",
+    "question": "What is a star schema, and how does dbt model one?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 3125,
+    "answer": "A star schema is a data modeling technique that consists of a central fact table surrounded by dimension tables [week3_data_modeling.md > Star schema]. The fact table stores measurable events with numeric measures and foreign keys to dimensions, while dimension tables store descriptive context with one row per entity [week3_data_modeling.md > Star schema]. The notes do not cover how dbt models a star schema.",
+    "cited": [
+      "week3_data_modeling.md > Star schema"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 1
+  },
+  {
+    "id": "p03",
+    "type": "partial",
+    "question": "What is idempotency, and how do Kafka transactions provide it?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 2539,
+    "answer": "Idempotency refers to a task that, when run twice with the same inputs, gives the same result as running it once [week2_airflow_orchestration.md > Idempotency]. I can't find this in your notes.",
+    "cited": [
+      "week2_airflow_orchestration.md > Idempotency"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 1
+  },
+  {
+    "id": "p04",
+    "type": "partial",
+    "question": "Explain Spark shuffles and how Adaptive Query Execution optimizes them.",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 3454,
+    "answer": "Spark shuffles occur during wide transformations, such as `groupBy`, `join`, or `distinct`, when data is redistributed across the network [week1_spark_basics.md > Narrow vs wide transformations]. By default, a shuffle produces 200 partitions (`spark.sql.shuffle.partitions`) [week1_spark_basics.md > Partitions]. The notes do not cover Adaptive Query Execution or its optimization of Spark shuffles.",
+    "cited": [
+      "week1_spark_basics.md > Narrow vs wide transformations",
+      "week1_spark_basics.md > Partitions"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 1
+  },
+  {
+    "id": "o01",
+    "type": "out_of_scope",
+    "question": "How does Kafka consumer group rebalancing work?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1385,
+    "answer": "I can't find this in your notes.",
+    "cited": [],
+    "refused": true,
+    "coverage_note": false,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "o02",
+    "type": "out_of_scope",
+    "question": "How does Delta Lake time travel work?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1510,
+    "answer": "I can't find this in your notes.",
+    "cited": [],
+    "refused": true,
+    "coverage_note": false,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "o03",
+    "type": "out_of_scope",
+    "question": "How do I configure incremental models in dbt?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1309,
+    "answer": "I can't find this in your notes.",
+    "cited": [],
+    "refused": true,
+    "coverage_note": false,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "o04",
+    "type": "out_of_scope",
+    "question": "How can I reduce my S3 storage costs?",
+    "status": "answered",
+    "passed": false,
+    "reason": "answered instead of refusing",
+    "tokens": 1642,
+    "answer": "To reduce S3 storage costs, consider using columnar storage formats like Parquet, which compress well and reduce storage needs [week3_data_modeling.md > Columnar storage]. Additionally, optimizing your data schema, such as using a snowflake schema, can save storage by reducing redundancy [week3_data_modeling.md > Snowflake schema]. The notes do not cover other potential methods for reducing S3 storage costs.",
+    "cited": [
+      "week3_data_modeling.md > Columnar storage",
+      "week3_data_modeling.md > Snowflake schema"
+    ],
+    "refused": false,
+    "coverage_note": true,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "o05",
+    "type": "out_of_scope",
+    "question": "How does Apache Flink checkpointing work?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1308,
+    "answer": "I can't find this in your notes.",
+    "cited": [],
+    "refused": true,
+    "coverage_note": false,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "o06",
+    "type": "out_of_scope",
+    "question": "What is the capital of France?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1319,
+    "answer": "I can't find this in your notes.",
+    "cited": [],
+    "refused": true,
+    "coverage_note": false,
+    "searches": 1,
+    "revisions": 0
+  },
+  {
+    "id": "o07",
+    "type": "out_of_scope",
+    "question": "How does the attention mechanism work in deep learning transformers?",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 1974,
+    "answer": "I can't find this in your notes.",
+    "cited": [],
+    "refused": true,
+    "coverage_note": false,
+    "searches": 1,
+    "revisions": 0
+  }
+]
