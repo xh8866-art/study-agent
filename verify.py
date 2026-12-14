@@ -21,7 +21,7 @@ QUOTED = re.compile(r'["“]([^"”]+)["”]')
 MIN_QUOTE_WORDS = 4
 
 
-def _sentences(answer: str) -> list[str]:
+def split_sentences(answer: str) -> list[str]:
     """Split into sentences. A citation after the full stop stays with its sentence."""
     out = []
     for line in answer.splitlines():
@@ -52,7 +52,7 @@ def check_answer(answer: str, retrieved: dict[str, dict]) -> list[str]:
         by_citation[chunk["citation"]] = by_citation.get(chunk["citation"], "") + " " + chunk["text"]
 
     # 1. every factual sentence carries a citation
-    for s in _sentences(answer):
+    for s in split_sentences(answer):
         if s.strip() == REFUSAL or COVERAGE.match(s):
             continue
         if not CITATION.search(s):

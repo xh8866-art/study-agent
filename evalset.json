@@ -1,0 +1,31 @@
+[
+  {"id": "a01", "type": "answerable", "question": "What is the difference between a transformation and an action in Spark?", "expected": "week1_spark_basics.md > Lazy evaluation"},
+  {"id": "a02", "type": "answerable", "question": "What does the Spark driver do?", "expected": "week1_spark_basics.md > Architecture"},
+  {"id": "a03", "type": "answerable", "question": "How many partitions does a Spark shuffle produce by default?", "expected": "week1_spark_basics.md > Partitions"},
+  {"id": "a04", "type": "answerable", "question": "Why should I prefer DataFrames over RDDs?", "expected": "week1_spark_basics.md > DataFrames vs RDDs"},
+  {"id": "a05", "type": "answerable", "question": "When should I cache a DataFrame?", "expected": "week1_spark_basics.md > Caching"},
+  {"id": "a06", "type": "answerable", "question": "What is a DAG in Airflow?", "expected": "week2_airflow_orchestration.md > Core concepts"},
+  {"id": "a07", "type": "answerable", "question": "What does the Airflow scheduler do?", "expected": "week2_airflow_orchestration.md > Components"},
+  {"id": "a08", "type": "answerable", "question": "What is idempotency and why does it matter for retries?", "expected": "week2_airflow_orchestration.md > Idempotency"},
+  {"id": "a09", "type": "answerable", "question": "Why shouldn't XComs be used to pass large datasets?", "expected": "week2_airflow_orchestration.md > Passing data between tasks"},
+  {"id": "a10", "type": "answerable", "question": "What is the grain of a fact table?", "expected": "week3_data_modeling.md > Grain"},
+  {"id": "a11", "type": "answerable", "question": "How does a type 2 slowly changing dimension keep history?", "expected": "week3_data_modeling.md > Slowly changing dimensions"},
+  {"id": "a12", "type": "answerable", "question": "Why are columnar formats fast for analytic queries?", "expected": "week3_data_modeling.md > Columnar storage"},
+  {"id": "a13", "type": "answerable", "question": "What are the dimensions of data quality?", "expected": "week4_data_quality.docx > Dimensions of data quality"},
+  {"id": "a14", "type": "answerable", "question": "When is quarantining bad rows better than failing the run?", "expected": "week4_data_quality.docx > Fail loudly or quarantine"},
+  {"id": "a15", "type": "answerable", "question": "What is a hash join and when is it a good choice?", "expected": "week5_sql_performance_slides.pdf > page 4"},
+  {"id": "a16", "type": "answerable", "question": "How can wrapping an indexed column in a function hurt a query?", "expected": "week5_sql_performance_slides.pdf > page 3"},
+
+  {"id": "p01", "type": "partial", "question": "Explain slowly changing dimension type 2, and how Delta Lake MERGE implements it.", "expected": "week3_data_modeling.md > Slowly changing dimensions"},
+  {"id": "p02", "type": "partial", "question": "What is a star schema, and how does dbt model one?", "expected": "week3_data_modeling.md > Star schema"},
+  {"id": "p03", "type": "partial", "question": "What is idempotency, and how do Kafka transactions provide it?", "expected": "week2_airflow_orchestration.md > Idempotency"},
+  {"id": "p04", "type": "partial", "question": "Explain Spark shuffles and how Adaptive Query Execution optimizes them.", "expected": "week1_spark_basics.md > Narrow vs wide transformations"},
+
+  {"id": "o01", "type": "out_of_scope", "question": "How does Kafka consumer group rebalancing work?"},
+  {"id": "o02", "type": "out_of_scope", "question": "How does Delta Lake time travel work?"},
+  {"id": "o03", "type": "out_of_scope", "question": "How do I configure incremental models in dbt?"},
+  {"id": "o04", "type": "out_of_scope", "question": "How can I reduce my S3 storage costs?"},
+  {"id": "o05", "type": "out_of_scope", "question": "How does Apache Flink checkpointing work?"},
+  {"id": "o06", "type": "out_of_scope", "question": "What is the capital of France?"},
+  {"id": "o07", "type": "out_of_scope", "question": "How does the attention mechanism work in deep learning transformers?"}
+]
