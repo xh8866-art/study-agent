@@ -60,6 +60,7 @@ def test_short_text_is_not_split():
     ("why are shuffles expensive", "week1_spark_basics.md#narrow-vs-wide-transformations-0"),
     ("slowly changing dimension type 2", "week3_data_modeling.md#slowly-changing-dimensions-0"),
     ("quarantine bad rows", "week4_data_quality.docx#fail-loudly-or-quarantine-0"),
+    ("hash join smaller input", "week5_sql_performance_slides.pdf#page-4-0"),  # from the PDF
 ])
 def test_top_hit_is_the_right_section(db, query, expected_id):
     assert search_notes(query, db_path=db)[0]["id"] == expected_id
@@ -68,6 +69,12 @@ def test_top_hit_is_the_right_section(db, query, expected_id):
 @pytest.mark.parametrize("query", ["kafka streaming", "delta lake iceberg", "the of", ""])
 def test_topics_not_in_notes_return_nothing(db, query):
     assert search_notes(query, db_path=db) == []
+
+
+def test_pdf_citation_uses_page_number(db):
+    top = search_notes("full table scan query plan", db_path=db)[0]
+    assert top["id"] == "week5_sql_performance_slides.pdf#page-2-0"
+    assert top["citation"] == "week5_sql_performance_slides.pdf > page 2"
 
 
 def test_syntax_characters_do_not_crash(db):

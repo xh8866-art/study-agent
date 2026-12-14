@@ -1,4 +1,9 @@
 """PDF loader tests. PDFs are built in memory, so no binary fixtures are committed."""
+import warnings
+from pathlib import Path
+
+import pytest
+
 from loader import load_folder, load_pdf
 
 
@@ -51,6 +56,29 @@ def test_short_pdf_page_is_dropped(tmp_path):
     path = tmp_path / "mostly_blank.pdf"
     path.write_bytes(make_pdf([PAGE1, "Page 2"]))
     assert [s.location for s in load_pdf(path)] == ["page 1"]
+
+
+def test_blank_pdf_page_warns_that_it_was_skipped(tmp_path):
+    path = tmp_path / "scanned.pdf"
+    path.write_bytes(make_pdf([PAGE1, ""]))  # page 2 has no text, like a scan
+    with pytest.warns(UserWarning, match=r"scanned\.pdf page 2 has no extractable text"):
+        sections = load_pdf(path)
+    assert [s.location for s in sections] == ["page 1"]
+
+
+def test_short_but_nonempty_page_does_not_warn(tmp_path):
+    path = tmp_path / "slides.pdf"
+    path.write_bytes(make_pdf([PAGE1, "Page 2"]))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # any warning would fail the test
+        load_pdf(path)
+
+
+def test_sample_slide_deck_keeps_content_pages_and_drops_short_slides():
+    sections = load_pdf(Path("sample_notes/week5_sql_performance_slides.pdf"))
+    # pages 1 (title) and 5 (three-word flow) are under the word minimum
+    assert [s.location for s in sections] == ["page 2", "page 3", "page 4", "page 6"]
+    assert sections[0].text.startswith("Reading a query plan")  # no headings: title is text
 
 
 def test_load_folder_picks_up_pdf_and_skips_other_files(tmp_path):

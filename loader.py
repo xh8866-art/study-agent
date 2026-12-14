@@ -4,6 +4,7 @@ The (source, location) pair is what later becomes a citation, e.g.
   week2_airflow_orchestration.md > Idempotency
 """
 import re
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -57,11 +58,18 @@ def load_docx(path: Path) -> list[Section]:
 
 
 def load_pdf(path: Path) -> list[Section]:
-    pages = PdfReader(path).pages
-    return _keep([
-        Section(path.name, f"page {i}", (page.extract_text() or "").strip())
-        for i, page in enumerate(pages, start=1)
-    ])
+    sections = []
+    for i, page in enumerate(PdfReader(path).pages, start=1):
+        text = (page.extract_text() or "").strip()
+        if not text:
+            # Typical of scanned PDFs: the page is an image, so there is no text.
+            warnings.warn(
+                f"{path.name} page {i} has no extractable text "
+                "(scanned image?) and was skipped; OCR is not supported",
+                stacklevel=2,
+            )
+        sections.append(Section(path.name, f"page {i}", text))
+    return _keep(sections)
 
 
 LOADERS = {".md": load_markdown, ".txt": load_text,
