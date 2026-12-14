@@ -10,12 +10,12 @@ from dataclasses import dataclass, field
 import llm
 from index import DB_PATH
 from tools import SEARCH_NOTES_SPEC, format_results, search_notes
+from verify import REFUSAL, check_answer
 
 MAX_STEPS = 5          # model calls per question
 TOKEN_BUDGET = 8000    # prompt + completion tokens per question
 MAX_REPLY_TOKENS = 700
-
-REFUSAL = "I can't find this in your notes."
+MAX_REVISIONS = 1      # corrective retries when an answer fails verification
 
 SYSTEM_PROMPT = f"""You are a study assistant. You answer using ONLY the student's lecture notes, which you can search with the search_notes tool.
 
@@ -30,8 +30,12 @@ Rules:
 
 @dataclass
 class AgentResult:
-    status: str                      # "answered" | "step_limit" | "token_limit"
-    answer: str | None = None        # None unless status == "answered"
+    # "answered": passed verification. "unverified": answer text exists but
+    # still failed checks after a retry (see `problems`). "step_limit" /
+    # "token_limit": stopped by a cap, no answer.
+    status: str
+    answer: str | None = None
+    problems: list[str] = field(default_factory=list)
     tokens: int = 0
     steps: list[dict] = field(default_factory=list)      # trace of tool calls
     retrieved: dict[str, dict] = field(default_factory=dict)  # chunk id -> chunk
@@ -70,6 +74,7 @@ def run(question: str, max_steps: int = MAX_STEPS, token_budget: int = TOKEN_BUD
     messages = [{"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": question}]
     result = AgentResult(status="step_limit")
+    revisions = 0
     last_prompt = 0  # every call re-sends the whole history, so the next prompt
                      # is at least as big as the last one
 
@@ -85,8 +90,24 @@ def run(question: str, max_steps: int = MAX_STEPS, token_budget: int = TOKEN_BUD
         last_prompt = usage["prompt_tokens"]
 
         if not reply["tool_calls"]:
-            result.status, result.answer = "answered", reply["content"] or ""
-            return result
+            answer = reply["content"] or ""
+            problems = check_answer(answer, result.retrieved)
+            if not problems:
+                result.status, result.answer, result.problems = "answered", answer, []
+                return result
+            if revisions >= MAX_REVISIONS:  # already retried once: report honestly
+                result.status, result.answer, result.problems = "unverified", answer, problems
+                return result
+            revisions += 1
+            messages.append({"role": "assistant", "content": answer})
+            messages.append({"role": "user", "content": (
+                "Your answer failed these checks:\n- " + "\n- ".join(problems) +
+                "\nRewrite it. End every factual sentence with a citation copied exactly "
+                "from a passage label, use only retrieved passages, and make no "
+                f"claims beyond them. If the notes do not answer, reply exactly: {REFUSAL}")})
+            result.steps.append({"tool": None, "revision": revisions, "problems": problems,
+                                 "arguments": "", "result_ids": [], "error": None})
+            continue
 
         # Echo the model's tool request, then answer each call with a tool message.
         messages.append({
@@ -115,5 +136,10 @@ if __name__ == "__main__":
     res = run(" ".join(sys.argv[1:]) or "What is idempotency?")
     print(f"status: {res.status}   tokens: {res.tokens}")
     for i, s in enumerate(res.steps, 1):
-        print(f"  step {i}: {s['tool']}({s['arguments']}) -> {s['result_ids'] or s['error']}")
+        if s["tool"] is None:
+            print(f"  step {i}: answer rejected, asked to revise: {s['problems']}")
+        else:
+            print(f"  step {i}: {s['tool']}({s['arguments']}) -> {s['result_ids'] or s['error']}")
+    if res.problems:
+        print(f"  UNVERIFIED, remaining problems: {res.problems}")
     print(f"\n{res.answer}")
