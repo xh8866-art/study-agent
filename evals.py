@@ -56,6 +56,9 @@ def score_case(case: dict, result) -> dict:
     return {"id": case["id"], "type": kind, "question": case["question"],
             "status": result.status, "passed": passed, "reason": reason,
             "tokens": result.tokens, "answer": answer, "cited": cited,
+            "refused": refused,
+            # a "the notes do not cover..." sentence inside a real answer
+            "coverage_note": not refused and any(COVERAGE.match(s) for s in split_sentences(answer)),
             "searches": sum(1 for s in result.steps if s["tool"] is not None),
             "revisions": sum(1 for s in result.steps if s["tool"] is None)}
 
@@ -66,8 +69,12 @@ def summarize_qa(rows: list[dict]) -> dict:
         group = [r for r in rows if r["type"] == kind]
         by_type[kind] = {"n": len(group), "passed": sum(r["passed"] for r in group)}
     n = len(rows) or 1
+    real_answers = [r for r in rows if r["type"] == "answerable"
+                    and r["status"] == "answered" and not r.get("refused")]
     return {
         "by_type": by_type,
+        "answerable_answered": len(real_answers),
+        "disclaimers_on_answerable": sum(bool(r.get("coverage_note")) for r in real_answers),
         "total": len(rows), "passed": sum(r["passed"] for r in rows),
         "unverified": sum(r["status"] == "unverified" for r in rows),
         "capped": sum(r["status"] in ("step_limit", "token_limit") for r in rows),
@@ -144,9 +151,13 @@ def judge_sample(pairs: list[tuple[dict, object]], k: int = JUDGE_SAMPLE) -> dic
     items = []
     for case, res in chosen:
         for claim, passage in _claims(res.answer, res.retrieved):
-            items.append({"case": case["id"], "claim": claim,
-                          "supported": judge_supported(claim, passage)})
+            # A claim copied word for word from its cited passage is supported by
+            # definition; skip the model, which can misread such a sentence.
+            verbatim = normalize(claim) in normalize(passage)
+            items.append({"case": case["id"], "claim": claim, "verbatim": verbatim,
+                          "supported": True if verbatim else judge_supported(claim, passage)})
     return {"model": JUDGE_MODEL, "cases": len(chosen), "claims": len(items),
+            "verbatim": sum(i["verbatim"] for i in items),
             "supported": sum(i["supported"] is True for i in items),
             "unsupported": [i for i in items if i["supported"] is False],
             "unclear": sum(i["supported"] is None for i in items)}
@@ -186,7 +197,11 @@ def render_report(model: str, quiz: dict, qa: dict, rows: list[dict], judge: dic
     out += [f"| **all** | **{_pct(qa['passed'], qa['total'])}** | |", "",
             f"Runs ending `unverified`: {qa['unverified']}. Runs stopped by a cap: {qa['capped']}. "
             f"Runs that needed a corrective revision: {qa['needed_revision']}. "
-            f"Average tokens per question: {qa['avg_tokens']}.", ""]
+            f"Average tokens per question: {qa['avg_tokens']}.", "",
+            f"Answerable questions that were answered but still ended with a \"the notes do not cover...\" "
+            f"sentence: {_pct(qa['disclaimers_on_answerable'], qa['answerable_answered'])}. "
+            "Those sentences are exempt from verification, so they are unchecked, and some "
+            "contradict the answer just given.", ""]
     failures = [r for r in rows if not r["passed"]]
     if failures:
         out += ["### Failures", ""]
@@ -198,8 +213,10 @@ def render_report(model: str, quiz: dict, qa: dict, rows: list[dict], judge: dic
     else:
         out += [f"A second model (`{judge['model']}`) judged whether each cited sentence is supported by "
                 f"the passage it cites, on {judge['cases']} answered questions: "
-                f"**{_pct(judge['supported'], judge['claims'])}** of {judge['claims']} claims supported"
+                f"**{_pct(judge['supported'], judge['claims'])}** claims supported"
                 f"{', ' + str(judge['unclear']) + ' unclear' if judge['unclear'] else ''}. "
+                f"{judge['verbatim']} of the claims are word-for-word copies of their cited passage "
+                "and were counted as supported without asking the model. "
                 "This is a small sample judged by a model, so it is an indication, not a measurement.", ""]
         out += [f"- `{i['case']}`: \"{i['claim']}\"" for i in judge["unsupported"]]
         if judge["unsupported"]:

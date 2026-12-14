@@ -13,7 +13,8 @@ CITATION = re.compile(r"\[([^\[\]]+? > [^\[\]]+?)\]")
 TOOL_CALL_TEXT = re.compile(r"\bsearch_notes\s*\(")
 # A sentence saying what the notes lack is not a factual claim about the topic.
 COVERAGE = re.compile(
-    r"^\W*(the notes (do not|don't|does not|doesn't) (cover|mention|describe|provide|contain|include)"
+    r"^\W*(the notes (do not|don't|does not|doesn't) "
+    r"(cover|mention|describe|explain|provide|contain|include|say|state|specify|discuss|address|give|list)"
     r"|i (can't|cannot|couldn't|could not) find\b[^.]*\bnotes)",
     re.IGNORECASE,
 )

@@ -173,3 +173,38 @@ def test_report_has_all_sections_and_lists_failures():
     assert "### Failures" in text and "`a01`" in text and "refused a question" in text
     assert "## 3. LLM-judged sample" in text and "Skipped." in text
     assert "`some-model`" in text
+
+
+# --- verbatim shortcut, disclaimers metric -----------------------------------------
+
+def test_a_claim_copied_verbatim_from_its_passage_is_supported_without_the_judge(monkeypatch):
+    called = []
+    monkeypatch.setattr(evals, "judge_supported", lambda claim, passage: called.append(claim) or False)
+    chunk = {"citation": "a.md > Shuffles", "text": "A shuffle redistributes rows across the network."}
+    pairs = [({"id": "a1", "type": "answerable"},
+              result(f"A shuffle redistributes rows across the network {CITE}. "
+                     f"Shuffles are slow {CITE}.", retrieved={"1": chunk}))]
+    out = evals.judge_sample(pairs)
+    assert out["claims"] == 2 and out["verbatim"] == 1
+    assert called == ["Shuffles are slow."]            # only the non-verbatim claim reached the judge
+    assert out["supported"] == 1 and len(out["unsupported"]) == 1
+
+
+def test_rows_record_refusal_and_coverage_note():
+    plain = evals.score_case(case(), result(f"Shuffles are costly {CITE}."))
+    hedged = evals.score_case(case(), result(f"Shuffles are costly {CITE}. The notes do not cover tuning."))
+    refused = evals.score_case(case(), result(REFUSAL))
+    assert (plain["refused"], plain["coverage_note"]) == (False, False)
+    assert (hedged["refused"], hedged["coverage_note"]) == (False, True)
+    assert (refused["refused"], refused["coverage_note"]) == (True, False)  # a refusal is not a hedge
+
+
+def test_summary_counts_unneeded_disclaimers_only_on_real_answerable_answers():
+    row = lambda kind, status="answered", refused=False, note=False: {
+        "type": kind, "status": status, "refused": refused, "coverage_note": note,
+        "passed": True, "revisions": 0, "tokens": 1}
+    rows = [row("answerable"), row("answerable", note=True), row("answerable", note=True),
+            row("answerable", refused=True), row("answerable", status="unverified", note=True),
+            row("partial", note=True)]            # partial answers are supposed to have one
+    s = evals.summarize_qa(rows)
+    assert s["answerable_answered"] == 3 and s["disclaimers_on_answerable"] == 2

@@ -48,6 +48,8 @@ def test_every_citation_style_in_a_multi_source_answer_passes():
     "The notes don't mention Kafka.",
     "I can't find how Delta Lake MERGE works in your notes.",
     "I cannot find this topic in the notes.",
+    "The notes do not explain the difference beyond listing examples.",
+    "The notes don't say how the scheduler decides.",
 ])
 def test_statements_about_missing_coverage_need_no_citation(sentence):
     assert check(f"Shuffles move rows across the network {S}. {sentence}") == []
@@ -125,3 +127,8 @@ def test_quote_from_an_uncited_passage_does_not_count():
     # the quote exists in the idempotency passage, but only the shuffle one is cited
     problems = check(f'It says "running it twice gives the same result" {S}.')
     assert any("Quoted text not found" in p for p in problems)
+
+
+def test_a_positive_claim_about_the_notes_is_still_a_claim_and_needs_a_citation():
+    problems = check(f"Shuffles are costly {S}. The notes explain that shuffles are free.")
+    assert len(problems) == 1 and "The notes explain that shuffles are free" in problems[0]
