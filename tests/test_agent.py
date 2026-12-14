@@ -131,6 +131,14 @@ def test_token_cap_stops_before_a_call_that_could_exceed_it(model, db):
     assert res.tokens == 500 and len(fake.seen) == 1
 
 
+def test_token_cap_accounts_for_the_history_the_next_call_must_resend(model, db):
+    # 500 used. A reply reserve alone (500 + 700 = 1200) fits in 1300, but the next
+    # call also re-sends the 400-token prompt (500 + 400 + 700 = 1600), which does not.
+    fake = model([call("shuffle", prompt=400, completion=100), say(f"x {CITE}.")])
+    res = agent.run("q", token_budget=1300, db_path=db)
+    assert res.status == "token_limit" and len(fake.seen) == 1
+
+
 def test_budget_smaller_than_one_reply_makes_no_call_at_all(model, db):
     fake = model([say("never used")])
     res = agent.run("q", token_budget=500, db_path=db)
