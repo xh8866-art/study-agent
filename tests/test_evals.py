@@ -142,13 +142,16 @@ def test_judge_sample_judges_only_answered_answerable_cases_up_to_k(monkeypatch)
     monkeypatch.setattr(evals, "judge_supported",
                         lambda claim, passage: judged.append(claim) or (len(judged) != 2))
     chunk = {"citation": "a.md > Shuffles", "text": "Shuffles move rows."}
+    # The cases that must be skipped come FIRST and carry citations, so only the
+    # selection filter (not k, and not an absence of claims) can exclude them.
     pairs = [
+        ({"id": "u1", "type": "answerable"},
+         result(f"Unverified {CITE}.", status="unverified", retrieved={"1": chunk})),
+        ({"id": "o1", "type": "out_of_scope"}, result(f"Wrong type {CITE}.", retrieved={"1": chunk})),
+        ({"id": "r1", "type": "answerable"}, result(REFUSAL)),
         ({"id": "a1", "type": "answerable"}, result(f"One {CITE}.", retrieved={"1": chunk})),
         ({"id": "a2", "type": "answerable"}, result(f"Two {CITE}.", retrieved={"1": chunk})),
-        ({"id": "a3", "type": "answerable"}, result(REFUSAL)),                       # refused: skipped
-        ({"id": "a4", "type": "answerable"}, result("x", status="unverified")),      # not answered: skipped
-        ({"id": "o1", "type": "out_of_scope"}, result(f"Three {CITE}.", retrieved={"1": chunk})),  # wrong type
-        ({"id": "a5", "type": "answerable"}, result(f"Four {CITE}.", retrieved={"1": chunk})),
+        ({"id": "a3", "type": "answerable"}, result(f"Three {CITE}.", retrieved={"1": chunk})),
     ]
     out = evals.judge_sample(pairs, k=2)
     assert out["cases"] == 2 and out["claims"] == 2   # k limits the cases judged
