@@ -19,19 +19,36 @@ def rate_limit() -> openai.RateLimitError:
     return openai.RateLimitError("rate limited", response=resp, body=None)
 
 
+def tool_call(name: str, arguments: str, call_id: str = "call_1") -> dict:
+    """A scripted reply in which the model asks for a tool instead of answering."""
+    return {"content": None, "tool_calls": [(call_id, name, arguments)]}
+
+
 class FakeClient:
-    """Plays back a script: each item is a reply string or an exception to raise."""
+    """Plays back a script. Each item is a reply string, a tool_call(...) dict,
+    or an exception to raise. Every reply reports 10 prompt + 5 completion tokens."""
 
     def __init__(self, script):
-        self.script, self.calls = list(script), 0
+        self.script, self.calls, self.payloads = list(script), 0, []
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
     def _create(self, **payload):
         self.calls += 1
+        self.payloads.append(payload)
         item = self.script.pop(0)
         if isinstance(item, Exception):
             raise item
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=item))])
+        if isinstance(item, str):
+            item = {"content": item, "tool_calls": []}
+        msg = SimpleNamespace(
+            content=item["content"],
+            tool_calls=[
+                SimpleNamespace(id=i, function=SimpleNamespace(name=n, arguments=a))
+                for i, n, a in item["tool_calls"]
+            ] or None,  # the real client uses None when there are no tool calls
+        )
+        usage = SimpleNamespace(prompt_tokens=10, completion_tokens=5)
+        return SimpleNamespace(choices=[SimpleNamespace(message=msg)], usage=usage)
 
 
 @pytest.fixture
@@ -99,3 +116,58 @@ def test_other_errors_are_not_retried(env):
         llm.complete(MSGS, model="m")
     assert fake.calls == 1
     assert env.sleeps == []
+
+
+# --- chat(): tool calls and usage ---------------------------------------
+
+TOOLS = [{"type": "function", "function": {"name": "search_notes"}}]
+
+
+def test_chat_returns_tool_call_and_usage(env):
+    env.install([tool_call("search_notes", '{"query": "shuffle"}')])
+    reply = llm.chat(MSGS, tools=TOOLS, model="m")
+    assert reply["content"] is None
+    assert reply["tool_calls"] == [
+        {"id": "call_1", "name": "search_notes", "arguments": '{"query": "shuffle"}'}
+    ]
+    assert reply["usage"] == {"prompt_tokens": 10, "completion_tokens": 5}
+
+
+def test_tool_call_reply_is_cached_with_its_usage(env):
+    fake = env.install([tool_call("search_notes", '{"query": "shuffle"}')])
+    first = llm.chat(MSGS, tools=TOOLS, model="m")
+    second = llm.chat(MSGS, tools=TOOLS, model="m")
+    assert second == first  # same tool calls and same usage on replay
+    assert fake.calls == 1
+
+
+def test_tools_are_part_of_the_cache_key(env):
+    fake = env.install(["plain", tool_call("search_notes", "{}")])
+    llm.chat(MSGS, model="m")
+    reply = llm.chat(MSGS, tools=TOOLS, model="m")
+    assert fake.calls == 2
+    assert reply["tool_calls"][0]["name"] == "search_notes"
+
+
+def test_tools_are_sent_only_when_given(env):
+    fake = env.install(["a", "b"])
+    llm.chat(MSGS, model="m")
+    llm.chat(MSGS, tools=TOOLS, model="m", max_tokens=7)
+    assert "tools" not in fake.payloads[0]
+    assert fake.payloads[1]["tools"] == TOOLS
+
+
+def test_complete_returns_plain_text_and_empty_string_for_tool_only_reply(env):
+    env.install(["hello", tool_call("search_notes", "{}")])
+    assert llm.complete(MSGS, model="m") == "hello"
+    assert llm.complete([{"role": "user", "content": "x"}], model="m") == ""
+
+
+def test_old_text_only_cache_entry_is_treated_as_a_miss(env):
+    fake = env.install(["fresh"])
+    payload = {"model": "m", "messages": MSGS, "max_tokens": 1000, "temperature": 0.0}
+    path = llm._cache_path(payload)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"request": {}, "text": "stale"}')  # the Day 1 cache format
+    assert llm.complete(MSGS, model="m") == "fresh"
+    assert fake.calls == 1
