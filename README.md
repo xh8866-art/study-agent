@@ -153,6 +153,8 @@ Lecture decks work, with some limits. `.pptx` files are read directly (titles, b
 
 An offline check on synthetic 150-slide decks is in [docs/slide_decks.md](docs/slide_decks.md) (`python scale_check.py` reproduces it). It covers loading, grouping, search and the size limit. It does **not** measure answer, guide or quiz quality on real slides, which has not been done.
 
+A live check on decks built from the sample notes (`python deck_eval.py`, results in [docs/deck_eval.md](docs/deck_eval.md)) scored **23/27** on questions, against 26/27 on the original notes. It missed one question it should have refused (`o04`), because the weak-match filter is off for uploads. In that check 9 of 12 sampled study-guide points were judged supported (75%), and 9 of 9 quiz questions passed the code checks. The decks were machine-made from prose, so they are easier than real slides. Real course decks have not been measured.
+
 ## Results
 
 All on the fictional sample notes, one run at temperature 0 with `databricks-llama-4-maverick`. Small test sets, so treat differences of a case or two as noise. Full tables and failures are in [docs](docs/).
