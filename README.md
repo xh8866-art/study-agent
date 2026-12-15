@@ -56,15 +56,34 @@ streamlit run app.py
 
 Streamlit prints a local address (usually `http://localhost:8501`) and opens it in your browser. It runs on your computer, only while the terminal is open. Pick **Sample notes** to try it on the included fictional course, or **My own notes** to upload your own files.
 
-Command-line versions of each tool, using the sample notes:
+Optional command-line versions of each tool, using the sample notes (run them with the virtual environment active and credentials in `.env`):
 
 ```bash
-python agent.py "What is idempotency?"     # one cited answer, with a trace of what it searched
-python study_guide.py                      # whole-notes guide -> docs/sample_study_guide.md
-python study_guide.py "star schema"        # guide for one topic; refuses if the notes lack it
-python quiz.py                             # practice quiz -> docs/sample_quiz.md
-python -m pytest                           # 312 tests, no network or API needed
+python agent.py "What is idempotency?"
 ```
+Asks one question and prints a cited answer, with a trace of what it searched.
+
+```bash
+python study_guide.py
+```
+Builds the whole-notes study guide and saves it to `docs/sample_study_guide.md`.
+
+```bash
+python study_guide.py "star schema"
+```
+Builds a guide for one topic, and refuses if the notes do not cover it.
+
+```bash
+python quiz.py
+```
+Writes a practice quiz to `docs/sample_quiz.md`.
+
+```bash
+python -m pytest
+```
+Runs the 312 tests. They use a scripted fake model, so they need no network or credentials, which makes this a quick way to check the install worked.
+
+The guide and quiz commands overwrite the sample files in `docs/`, so `git status` will show them as changed.
 
 ### Models and cost
 
