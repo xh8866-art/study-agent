@@ -125,9 +125,12 @@ def _ask(chunk: Chunk, n: int, model: str | None) -> dict | None:
 
 
 def generate_quiz(chunks: list[Chunk], per_chunk: int = 2,
-                  model: str | None = None) -> QuizResult:
+                  model: str | None = None, progress=None) -> QuizResult:
+    """`progress(done, total)`, if given, is called after each passage (for a UI)."""
     result = QuizResult()
-    for chunk in chunks:
+    for done, chunk in enumerate(chunks, 1):
+        if progress:
+            progress(done - 1, len(chunks))
         if len(chunk.text.split()) < MIN_CHUNK_WORDS:
             continue
         data = _ask(chunk, per_chunk, model)
@@ -144,7 +147,21 @@ def generate_quiz(chunks: list[Chunk], per_chunk: int = 2,
             result.items.append({**base, "question": raw["question"].strip(),
                                  "options": options, "answer": answer,
                                  "evidence": raw["evidence"].strip()})
+    if progress:
+        progress(len(chunks), len(chunks))
     return result
+
+
+def pick_chunks(chunks: list[Chunk], n: int) -> list[Chunk]:
+    """About n passages spread evenly across the notes, skipping tiny ones.
+
+    Picks 30% extra, since some generated questions fail validation.
+    """
+    usable = [c for c in chunks if len(c.text.split()) >= MIN_CHUNK_WORDS]
+    want = min(len(usable), max(1, round(n * 1.3)))
+    if want >= len(usable):
+        return usable
+    return [usable[int(i * len(usable) / want)] for i in range(want)]
 
 
 def render_markdown(items: list[dict], title: str = "Practice quiz") -> str:

@@ -136,10 +136,13 @@ def _ask(chunk: Chunk, model: str | None) -> dict | None:
     return None
 
 
-def generate_guide(chunks: list[Chunk], model: str | None = None) -> GuideResult:
+def generate_guide(chunks: list[Chunk], model: str | None = None, progress=None) -> GuideResult:
+    """`progress(done, total)`, if given, is called after each passage (for a UI)."""
     result = GuideResult()
     seen: set[str] = set()
-    for chunk in chunks:
+    for done, chunk in enumerate(chunks, 1):
+        if progress:
+            progress(done - 1, len(chunks))
         base = {"chunk_id": chunk.id, "citation": f"{chunk.source} > {chunk.location}"}
         if len(chunk.text.split()) < MIN_CHUNK_WORDS:
             continue
@@ -168,6 +171,8 @@ def generate_guide(chunks: list[Chunk], model: str | None = None) -> GuideResult
             item = {**base, "point": raw["point"].strip(), "evidence": raw["evidence"].strip(),
                     "tier": tier}
             (result.must if tier == "must" else result.later).append(item)
+    if progress:
+        progress(len(chunks), len(chunks))
     return result
 
 
