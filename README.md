@@ -85,6 +85,21 @@ Runs the 312 tests. They use a scripted fake model, so they need no network or c
 
 With the sample notes, the guide and quiz commands overwrite the sample files in `docs/`, so `git status` will show them as changed. The weak-match refusal is off for `--notes` folders, because its threshold was tuned on the sample notes.
 
+### App or terminal?
+
+Both use the same engine, so answers, citations, refusals, checks and safety defences behave the same. The app is the main experience; the terminal tools are a plainer version for scripting and one-off use.
+
+| | Web app | Terminal commands |
+|---|---|---|
+| Asking | a conversation with history | one question per command |
+| Quiz | take it and get scored | printed or saved with the answers listed; no scoring |
+| Your notes | upload files in the browser | `--notes FOLDER` |
+| Bad files | checked for type, size and readability; skipped with a message | read as they are; one corrupt file stops the command |
+| Feedback | progress bars, withheld passages shown | plain text status and warnings |
+| Output | on screen, guide downloadable | on screen, or a file with `--out` |
+
+The two do not share notes: files uploaded in the app are not visible to the terminal, and the other way round.
+
 ### Models and cost
 
 Everything goes through one file, `llm.py`, using the OpenAI-compatible protocol. The model name decides the provider: names starting with `gemini` go to Gemini, anything else to Databricks.
