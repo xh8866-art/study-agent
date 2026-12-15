@@ -20,7 +20,7 @@ import runlog
 from guard import check_output
 from index import DB_PATH
 from tools import MIN_SCORE, SEARCH_NOTES_SPEC, format_results, search_notes_detailed
-from verify import REFUSAL, check_answer
+from verify import REFUSAL, check_answer, drop_unjustified_coverage
 
 MAX_STEPS = 5          # model calls per question
 TOKEN_BUDGET = 8000    # prompt + completion tokens per question
@@ -59,6 +59,7 @@ class AgentResult:
     retrieved: dict[str, dict] = field(default_factory=dict)  # chunk id -> chunk
     quarantined: list[dict] = field(default_factory=list)     # passages withheld as suspicious
     withheld_answer: str | None = None
+    dropped_notes: list[str] = field(default_factory=list)    # coverage sentences removed as unjustified
 
 
 def _run_tool(call: dict, db_path, result: AgentResult, guard: bool,
@@ -125,6 +126,8 @@ def _run(question: str, max_steps: int, token_budget: int, db_path,
                     return result
             problems = check_answer(answer, result.retrieved)
             if not problems:
+                if guard:  # the Day 4 baseline keeps its coverage notes
+                    answer, result.dropped_notes = drop_unjustified_coverage(answer, question, result.retrieved)
                 result.status, result.answer, result.problems = "answered", answer, []
                 return result
             if revisions >= MAX_REVISIONS:  # already retried once: report honestly
@@ -179,6 +182,7 @@ def _log_record(result: AgentResult, question: str, model: str | None,
         "searches": searches,
         "revisions": sum(1 for s in result.steps if s["tool"] is None),
         "problems": result.problems, "quarantined": result.quarantined,
+        "dropped_coverage_notes": result.dropped_notes,
         "rejected_answers": [s["rejected_answer"] for s in result.steps if s["tool"] is None],
         "answer": result.answer, "withheld_answer": result.withheld_answer,
     }

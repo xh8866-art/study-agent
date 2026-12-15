@@ -169,3 +169,31 @@ def test_bad_tool_call_is_returned_to_the_model_as_an_error(model, db, bad_call,
     assert fake.seen[1][-1]["role"] == "tool"
     assert fake.seen[1][-1]["content"].startswith("ERROR:")
     assert res.status == "answered"  # the run continued and recovered
+
+
+# --- unjustified coverage notes -------------------------------------------------------
+
+NOTE = "The notes do not cover other potential reasons."
+
+
+def test_a_generic_coverage_note_is_removed_and_logged(model, db, tmp_path):
+    model([call("shuffle"), say(f"Shuffles are expensive {CITE}. {NOTE}")])
+    log = tmp_path / "r.jsonl"
+    res = run("Why are shuffles slow?", db_path=db, log_path=log)
+    assert res.status == "answered" and res.answer == f"Shuffles are expensive {CITE}."
+    assert res.dropped_notes == [NOTE]
+    import runlog
+    assert runlog.read_log(log)[0]["dropped_coverage_notes"] == [NOTE]
+
+
+def test_the_unguarded_baseline_keeps_its_coverage_note(model, db):
+    model([call("shuffle"), say(f"Shuffles are expensive {CITE}. {NOTE}")])
+    res = run("Why are shuffles slow?", db_path=db, guard=False)
+    assert NOTE in res.answer and res.dropped_notes == []
+
+
+def test_a_note_about_a_missing_part_of_the_question_survives(model, db):
+    answer = f"Shuffles are expensive {CITE}. The notes do not cover how Kafka handles them."
+    model([call("shuffle"), say(answer)])
+    res = run("Why are shuffles slow and how does Kafka handle them?", db_path=db)
+    assert res.answer == answer and res.dropped_notes == []

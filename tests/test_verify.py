@@ -132,3 +132,54 @@ def test_quote_from_an_uncited_passage_does_not_count():
 def test_a_positive_claim_about_the_notes_is_still_a_claim_and_needs_a_citation():
     problems = check(f"Shuffles are costly {S}. The notes explain that shuffles are free.")
     assert len(problems) == 1 and "The notes explain that shuffles are free" in problems[0]
+
+
+# --- drop_unjustified_coverage ---------------------------------------------------------
+
+from verify import drop_unjustified_coverage  # noqa: E402
+
+PASSAGES = {"a": {"citation": "n.md > Idempotency",
+                  "text": "A task is idempotent if running it twice gives the same result. "
+                          "Retries and backfills re-run tasks, so tasks should be idempotent."}}
+C = "[n.md > Idempotency]"
+
+
+def test_a_generic_coverage_note_is_dropped():
+    answer = f"Idempotent tasks give the same result when run twice {C}. The notes do not cover other potential reasons."
+    kept, dropped = drop_unjustified_coverage(answer, "Why are idempotent tasks useful?", PASSAGES)
+    assert kept == f"Idempotent tasks give the same result when run twice {C}."
+    assert dropped == ["The notes do not cover other potential reasons."]
+
+
+def test_a_note_contradicting_the_answer_is_dropped():
+    answer = f"Retries re-run tasks {C}. The notes do not cover why idempotency matters for retries."
+    kept, dropped = drop_unjustified_coverage(answer, "Why does idempotency matter for retries?", PASSAGES)
+    assert dropped and "do not cover" not in kept
+
+
+def test_a_note_naming_a_term_missing_from_the_passages_is_kept():
+    answer = f"A task is idempotent if running it twice gives the same result {C}. The notes do not cover how Kafka transactions provide it."
+    kept, dropped = drop_unjustified_coverage(answer, "What is idempotency, and how do Kafka transactions provide it?", PASSAGES)
+    assert kept == answer and dropped == []
+
+
+def test_a_short_missing_term_counts():
+    answer = f"Tasks should be idempotent {C}. The notes do not cover how dbt does this."
+    assert drop_unjustified_coverage(answer, "Are idempotent tasks used in dbt?", PASSAGES)[1] == []
+
+
+def test_the_bare_refusal_sentence_is_never_dropped():
+    answer = f"Tasks should be idempotent {C}. {REFUSAL}"
+    assert drop_unjustified_coverage(answer, "What is idempotency, and how do Kafka transactions work?", PASSAGES) == (answer, [])
+
+
+def test_a_pure_refusal_and_an_answer_of_only_notes_are_left_alone():
+    assert drop_unjustified_coverage(REFUSAL, "q", PASSAGES) == (REFUSAL, [])
+    only = "The notes do not cover other potential reasons."
+    assert drop_unjustified_coverage(only, "Why are idempotent tasks useful?", PASSAGES) == (only, [])
+
+
+def test_bullets_stay_tidy_when_a_note_is_dropped():
+    answer = f"- Tasks should be idempotent {C}.\n- The notes do not cover other potential reasons.\n"
+    kept, dropped = drop_unjustified_coverage(answer, "Why are idempotent tasks useful?", PASSAGES)
+    assert kept == f"- Tasks should be idempotent {C}." and len(dropped) == 1
