@@ -59,9 +59,15 @@ def test_spread_takes_items_evenly_and_in_order():
     assert sg.spread(list(range(10)), 10) == list(range(10)) and sg.spread([1, 2], 5) == [1, 2]
 
 
+def uniq(i):
+    """A distinct content word per unit, so points from different units are not near-duplicates."""
+    return chr(97 + i // 26) + chr(97 + i % 26) + "qzv"
+
+
 def numbered_chunks(n):
     return [Chunk(f"d.pptx#u{i}", "d.pptx", f"slides {i}-{i}", f"Stage {i} validates incoming records before loading "
-                  f"and quarantines failures so the job stays idempotent on every retry number {i} today") for i in range(1, n + 1)]
+                  f"and quarantines failures so the job stays idempotent on every retry number {i} today {uniq(i)} {uniq(i + 100)}")
+            for i in range(1, n + 1)]
 
 
 def two_point_fake(messages, tools=None, model=None, max_tokens=0, temperature=0.0):
@@ -69,8 +75,9 @@ def two_point_fake(messages, tools=None, model=None, max_tokens=0, temperature=0
     passage = messages[-1]["content"].split("<passage>\n")[1].split("\n</passage>")[0]
     n = re.search(r"Stage (\d+)", passage).group(1)
     ev = f"Stage {n} validates incoming records before loading"
-    points = [{"point": ev, "importance": "core", "evidence": ev},
-              {"point": f"Failures are quarantined in stage {n}", "importance": "detail",
+    word = f"{uniq(int(n))} {uniq(int(n) + 100)}"
+    points = [{"point": f"{ev} {word}", "importance": "core", "evidence": ev},
+              {"point": f"Failures are quarantined in stage {n} {word}", "importance": "detail",
                "evidence": f"and quarantines failures so the job stays idempotent on every retry"}]
     return {"content": json.dumps({"points": points}), "tool_calls": [], "usage": {"prompt_tokens": 1, "completion_tokens": 1}}
 

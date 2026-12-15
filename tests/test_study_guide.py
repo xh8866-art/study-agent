@@ -249,3 +249,34 @@ def test_without_a_topic_the_prompt_allows_one_core_point(model):
     fake = model([reply(good())])
     sg.generate_guide([CHUNK])
     assert "At most 1 points may be" in fake.seen[0][1]["content"]
+
+
+# --- near-duplicates ----------------------------------------------------------------
+
+THREE = ["Claude has three main applications: Claude Cowork, Claude Code, and Claude Agent SDK.",
+         "Claude has three components: Cowork, Code, and the Agent SDK.",
+         "Claude has three modes: Cowork, Code, and Agent SDK."]
+
+
+def test_near_duplicates_are_detected():
+    first = sg._terms(THREE[0])
+    assert sg.near_duplicate(THREE[1], [first])
+    assert sg.near_duplicate(THREE[2], [first])
+
+
+def test_different_points_about_the_same_subject_are_not_near_duplicates():
+    earlier = [sg._terms("JSON is a self-describing and nested data format.")]
+    assert not sg.near_duplicate("JSON supports objects, arrays, strings, numbers, booleans and null.", earlier)
+    assert not sg.near_duplicate("XML has tags.", earlier)   # too short to compare
+
+
+def test_a_near_duplicate_across_passages_is_dropped_but_the_first_is_kept(model):
+    a = Chunk("a.md#1", "a.md", "One", "Claude has three main applications: Claude Cowork, Claude Code, and Claude Agent SDK. " * 2)
+    b = Chunk("a.md#2", "a.md", "Two", "Claude has three components: Cowork, Code, and the Agent SDK. " * 3)
+    quote = "Claude has three main applications: Claude Cowork, Claude Code, and Claude Agent SDK"
+    model([reply({"point": THREE[0], "importance": "core", "evidence": quote}),
+           reply({"point": THREE[1], "importance": "core",
+                  "evidence": "Claude has three components: Cowork, Code, and the Agent SDK"})])
+    res = sg.generate_guide([a, b])
+    assert [p["point"] for p in res.must] == [THREE[0]]
+    assert "near-duplicate of an earlier point" in res.rejected[0]["problems"]

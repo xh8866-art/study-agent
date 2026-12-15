@@ -36,6 +36,8 @@ MAX_POINTS_PER_CHUNK = 3
 MAX_MUST = 40            # a longer "must know" list stops being a study guide
 MAX_LATER = 60
 MAX_POINT_WORDS = 40
+NEAR_DUPLICATE = 0.75   # share of the shorter point's content words found in an earlier point
+MIN_NEAR_TERMS = 4      # shorter points are too thin to compare this way
 MAX_NOVEL_SHARE = 0.34  # share of a point's content words absent from its passage
 TIERS = {"core": "must", "detail": "later"}
 
@@ -96,6 +98,15 @@ def novel_share(point: str, passage: str) -> float:
     if not terms:
         return 0.0
     return len(terms - _terms(passage)) / len(terms)
+
+
+def near_duplicate(point: str, earlier: list[set[str]]) -> bool:
+    """True if most of this point's content words already appear in one earlier point."""
+    terms = _terms(point)
+    if len(terms) < MIN_NEAR_TERMS:
+        return False
+    return any(len(e) >= MIN_NEAR_TERMS and len(terms & e) / min(len(terms), len(e)) >= NEAR_DUPLICATE
+               for e in earlier)
 
 
 def validate_point(item: object, chunk: Chunk) -> list[str]:
@@ -160,6 +171,7 @@ def generate_guide(chunks: list[Chunk], model: str | None = None, progress=None,
     must_cap = MUST_PER_CHUNK_TOPIC if topic else MUST_PER_CHUNK
     result = GuideResult()
     seen: set[str] = set()
+    seen_terms: list[set[str]] = []
     for done, chunk in enumerate(chunks, 1):
         if progress:
             progress(done - 1, len(chunks))
@@ -180,6 +192,8 @@ def generate_guide(chunks: list[Chunk], model: str | None = None, progress=None,
             key = normalize(raw["point"]) if not problems else ""
             if key in seen:
                 problems.append("duplicate of an earlier point")
+            elif not problems and near_duplicate(raw["point"], seen_terms):
+                problems.append("near-duplicate of an earlier point")
             if not problems and topic_terms and not (_terms(raw["point"]) & topic_terms):
                 problems.append("does not mention the topic")
             if not problems and TIERS[raw["importance"]] == "must" and must_here >= must_cap:
@@ -188,6 +202,7 @@ def generate_guide(chunks: list[Chunk], model: str | None = None, progress=None,
                 result.rejected.append({**base, "raw": raw, "problems": problems})
                 continue
             seen.add(key)
+            seen_terms.append(_terms(raw["point"]))
             tier = TIERS[raw["importance"]]
             must_here += tier == "must"
             item = {**base, "point": raw["point"].strip(), "evidence": raw["evidence"].strip(),
