@@ -31,6 +31,7 @@ from tools import MIN_SCORE, _defuse
 from verify import normalize
 
 MUST_PER_CHUNK = 1   # a guide where everything is "must know" has no tiers
+MUST_PER_CHUNK_TOPIC = 2   # a topic like "X vs Y" can need both halves from one section
 MAX_POINTS_PER_CHUNK = 3
 MAX_MUST = 40            # a longer "must know" list stops being a study guide
 MAX_LATER = 60
@@ -125,10 +126,10 @@ def validate_point(item: object, chunk: Chunk) -> list[str]:
     return problems
 
 
-def _ask(chunk: Chunk, model: str | None) -> dict | None:
+def _ask(chunk: Chunk, model: str | None, must: int = MUST_PER_CHUNK) -> dict | None:
     messages = [{"role": "system", "content": SYSTEM},
                 {"role": "user", "content": PROMPT.format(
-                    text=_defuse(chunk.text), n=MAX_POINTS_PER_CHUNK, must=MUST_PER_CHUNK)}]
+                    text=_defuse(chunk.text), n=MAX_POINTS_PER_CHUNK, must=must)}]
     for _ in range(2):  # one retry if the reply is not usable JSON
         reply = llm.chat(messages, model=model, max_tokens=700)
         data = parse_quiz_json(reply["content"])
@@ -147,8 +148,16 @@ def spread(items: list, cap: int) -> list:
 
 
 def generate_guide(chunks: list[Chunk], model: str | None = None, progress=None,
-                   max_must: int = MAX_MUST, max_later: int = MAX_LATER) -> GuideResult:
-    """`progress(done, total)`, if given, is called after each passage (for a UI)."""
+                   max_must: int = MAX_MUST, max_later: int = MAX_LATER,
+                   topic: str = "") -> GuideResult:
+    """`progress(done, total)`, if given, is called after each passage (for a UI).
+
+    With a `topic`, a point must mention one of its terms (a section picked because it lists
+    the topic in passing, like a syllabus, would otherwise add unrelated points), and a section
+    may give two "must know" points.
+    """
+    topic_terms = _terms(topic)
+    must_cap = MUST_PER_CHUNK_TOPIC if topic else MUST_PER_CHUNK
     result = GuideResult()
     seen: set[str] = set()
     for done, chunk in enumerate(chunks, 1):
@@ -161,7 +170,7 @@ def generate_guide(chunks: list[Chunk], model: str | None = None, progress=None,
         if reasons:
             result.skipped.append({**base, "reasons": reasons})
             continue
-        data = _ask(chunk, model)
+        data = _ask(chunk, model, must_cap)
         if data is None:
             result.rejected.append({**base, "problems": ["reply was not valid JSON"]})
             continue
@@ -171,8 +180,10 @@ def generate_guide(chunks: list[Chunk], model: str | None = None, progress=None,
             key = normalize(raw["point"]) if not problems else ""
             if key in seen:
                 problems.append("duplicate of an earlier point")
-            if not problems and TIERS[raw["importance"]] == "must" and must_here >= MUST_PER_CHUNK:
-                problems.append(f"more than {MUST_PER_CHUNK} core points from one passage")
+            if not problems and topic_terms and not (_terms(raw["point"]) & topic_terms):
+                problems.append("does not mention the topic")
+            if not problems and TIERS[raw["importance"]] == "must" and must_here >= must_cap:
+                problems.append(f"more than {must_cap} core points from one passage")
             if problems:
                 result.rejected.append({**base, "raw": raw, "problems": problems})
                 continue
@@ -332,7 +343,7 @@ def main(argv: list[str]) -> None:
     note = ""
     if topic:
         chunks, note = chunks_for_topic(topic, chunks)
-    result = generate_guide(chunks)
+    result = generate_guide(chunks, topic=topic)
     result.note = note
     title = f"Study guide: {topic}" if topic else (
         "DS 301 study guide (sample notes)" if cli.is_sample else "Study guide")

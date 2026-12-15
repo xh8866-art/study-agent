@@ -218,3 +218,34 @@ def test_report_states_what_is_not_checked(model):
     model([reply(good())])
     text = sg.render_results(sg.generate_guide([CHUNK]), None, "m")
     assert "1/1 (100%)" in text and "The tiers" in text and "Skipped" in text
+
+
+# --- topic mode ---------------------------------------------------------------------
+
+def test_topic_drops_points_that_do_not_mention_it(model):
+    model([reply(good(), good(point="Retries and backfills re-run tasks.", importance="detail",
+                              evidence="retries and backfills re-run tasks"))])
+    res = sg.generate_guide([CHUNK], topic="idempotency")
+    assert [p["point"] for p in res.must] == [good()["point"]]
+    assert res.later == []
+    assert "does not mention the topic" in res.rejected[0]["problems"]
+
+
+def test_without_a_topic_unrelated_points_are_kept(model):
+    model([reply(good(), good(point="Retries and backfills re-run tasks.", importance="detail",
+                              evidence="retries and backfills re-run tasks"))])
+    res = sg.generate_guide([CHUNK])
+    assert len(res.must) == 1 and len(res.later) == 1
+
+
+def test_topic_allows_two_core_points_from_one_passage(model):
+    fake = model([reply(good(), good(point="Retries re-run idempotent tasks.", evidence="retries and backfills re-run tasks"))])
+    res = sg.generate_guide([CHUNK], topic="idempotent")
+    assert len(res.must) == 2
+    assert "At most 2 points may be" in fake.seen[0][1]["content"]
+
+
+def test_without_a_topic_the_prompt_allows_one_core_point(model):
+    fake = model([reply(good())])
+    sg.generate_guide([CHUNK])
+    assert "At most 1 points may be" in fake.seen[0][1]["content"]

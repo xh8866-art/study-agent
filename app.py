@@ -149,7 +149,8 @@ def guide_tab(ws, model, missing) -> None:
         bar = st.progress(0.0, text="Reading sections...")
         try:
             result = study_guide.generate_guide(
-                chunks, model=model, progress=lambda d, t: bar.progress(d / max(t, 1), text=f"Section {d} of {t}"))
+                chunks, model=model, topic=topic.strip(),
+                progress=lambda d, t: bar.progress(d / max(t, 1), text=f"Section {d} of {t}"))
         except Exception as err:  # noqa: BLE001
             bar.empty()
             st.error(f"The model call failed: {type(err).__name__}: {err}")
