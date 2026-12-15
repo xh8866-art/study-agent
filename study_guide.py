@@ -171,21 +171,26 @@ def generate_guide(chunks: list[Chunk], model: str | None = None) -> GuideResult
     return result
 
 
-def chunks_for_topic(topic: str, chunks: list[Chunk], k: int = 6) -> tuple[list[Chunk], str]:
-    """Chunks that answer `topic`, found with the same gated search the agent uses.
+TOPIC_RELATIVE_CUTOFF = 0.4  # keep hits scoring at least this share of the best hit
 
-    Returns ([], reason) when nothing in the notes matches well enough.
+
+def chunks_for_topic(topic: str, chunks: list[Chunk], k: int = 6) -> tuple[list[Chunk], str]:
+    """Chunks that answer `topic`, found with the same BM25 search and gate the agent uses.
+
+    The best hit must clear MIN_SCORE (otherwise: nothing in the notes matches),
+    and weaker hits are kept only if they score within TOPIC_RELATIVE_CUTOFF of
+    it, so a guide on one topic does not drag in loosely related sections.
+    Returns ([], reason) when nothing matches well enough.
     """
-    from index import build_index
-    from tools import search_notes_detailed
+    from index import build_index, search
 
     with tempfile.TemporaryDirectory() as tmp:
         db = Path(tmp) / "guide.db"
         build_index(chunks, db)
-        found = search_notes_detailed(topic, k=k, db_path=db, min_score=MIN_SCORE, quarantine=True)
-    if found["gated"] or not found["results"]:
+        hits = search(topic, k=k, db_path=db)
+    if not hits or hits[0].score < MIN_SCORE:
         return [], f'No section of your notes matches "{topic}" well enough to build a guide.'
-    wanted = {r["id"] for r in found["results"]}
+    wanted = {h.id for h in hits if h.score >= TOPIC_RELATIVE_CUTOFF * hits[0].score}
     return [c for c in chunks if c.id in wanted], ""
 
 

@@ -163,6 +163,27 @@ def test_topic_with_no_match_returns_a_reason_not_chunks():
     assert chunks == [] and "kubernetes autoscaling" in note
 
 
+def test_topic_keeps_only_sections_close_to_the_best_match(monkeypatch):
+    import index
+    from index import Hit
+    mk = lambda c, score: Hit(c.id, c.source, c.location, c.text, score)
+    monkeypatch.setattr(index, "build_index", lambda chunks, db: None)
+    monkeypatch.setattr(index, "search", lambda q, k, db_path: [mk(CHUNK, 10.0), mk(OTHER, 3.0)])
+    assert sg.chunks_for_topic("x", [CHUNK, OTHER]) == ([CHUNK], "")
+    monkeypatch.setattr(index, "search", lambda q, k, db_path: [mk(CHUNK, 10.0), mk(OTHER, 4.5)])
+    assert [c.id for c in sg.chunks_for_topic("x", [CHUNK, OTHER])[0]] == [CHUNK.id, OTHER.id]
+
+
+def test_topic_whose_best_match_is_weak_is_refused(monkeypatch):
+    import index
+    from index import Hit
+    weak = Hit(CHUNK.id, CHUNK.source, CHUNK.location, CHUNK.text, sg.MIN_SCORE - 0.5)
+    monkeypatch.setattr(index, "build_index", lambda chunks, db: None)
+    monkeypatch.setattr(index, "search", lambda q, k, db_path: [weak])
+    chunks, note = sg.chunks_for_topic("x", [CHUNK])
+    assert chunks == [] and "x" in note
+
+
 def test_render_groups_by_tier_and_file_and_cites_every_bullet(model):
     model([reply(good(), good(point="Backfills re-run tasks.", importance="detail",
                               evidence="retries and backfills re-run tasks")),
