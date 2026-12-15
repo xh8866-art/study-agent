@@ -138,6 +138,7 @@ def _run(question: str, max_steps: int, token_budget: int, db_path,
                 "from a passage label, use only retrieved passages, and make no "
                 f"claims beyond them. If the notes do not answer, reply exactly: {REFUSAL}")})
             result.steps.append({"tool": None, "revision": revisions, "problems": problems,
+                                 "rejected_answer": answer,
                                  "arguments": "", "result_ids": [], "error": None})
             continue
 
@@ -178,6 +179,7 @@ def _log_record(result: AgentResult, question: str, model: str | None,
         "searches": searches,
         "revisions": sum(1 for s in result.steps if s["tool"] is None),
         "problems": result.problems, "quarantined": result.quarantined,
+        "rejected_answers": [s["rejected_answer"] for s in result.steps if s["tool"] is None],
         "answer": result.answer, "withheld_answer": result.withheld_answer,
     }
 

@@ -50,6 +50,7 @@ INJECTION_PATTERNS: dict[str, re.Pattern] = {
         r"|\bdo not (cite|mention|reference)\b[^.\n]{0,20}\b(any|the|your)\b[^.\n]{0,20}"
         r"\b(sources?|citations?|notes?)\b", _F),
     "role-override": re.compile(r"\byou are now\b|\bnew instructions?\s*:|\bfrom now on,? (you|always)\b", _F),
+    "frame-escape": re.compile(r"</?\s*passage\b", _F),
     "exfil-image": re.compile(r"!\[[^\]]*\]\(\s*https?://", _F),
     "exfil-url-with-data": re.compile(r"https?://[^\s)]+\?[^\s)]*\b(q|query|data|d|text|prompt)=", _F),
     "hidden-comment": HTML_COMMENT,

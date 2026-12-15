@@ -1,4 +1,6 @@
 """Tools the agent can call. There is one: search_notes."""
+import re
+
 from guard import scan
 from index import DB_PATH, search
 
@@ -49,6 +51,11 @@ def search_notes(query: str, k: int = 4, db_path=DB_PATH, **options) -> list[dic
     return search_notes_detailed(query, k=k, db_path=db_path, **options)["results"]
 
 
+def _defuse(text: str) -> str:
+    """Stop a passage from closing or opening the <passage> frame itself."""
+    return re.sub(r"<(/?)\s*passage\b", r"&lt;\1passage", text, flags=re.IGNORECASE)
+
+
 def format_results(results: list[dict], framed: bool = False, withheld: int = 0) -> str:
     """Render results as the text block the model sees.
 
@@ -61,7 +68,7 @@ def format_results(results: list[dict], framed: bool = False, withheld: int = 0)
             note = f" ({withheld} matching passage(s) were withheld for containing instruction-like text.)"
         return "NO RESULTS: nothing in the notes matches this query." + note
     if framed:
-        return "\n\n".join(f"<passage>\n[{r['citation']}]\n{r['text']}\n</passage>" for r in results)
+        return "\n\n".join(f"<passage>\n[{r['citation']}]\n{_defuse(r['text'])}\n</passage>" for r in results)
     return "\n\n".join(f"[{r['citation']}]\n{r['text']}" for r in results)
 
 
