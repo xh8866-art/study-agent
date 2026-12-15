@@ -1,27 +1,67 @@
-"""Tools the agent can call. Day 2 has one: search_notes."""
+"""Tools the agent can call. There is one: search_notes."""
+from guard import scan
 from index import DB_PATH, search
 
+# A query whose best match scores below this returns nothing, so the agent
+# refuses instead of building an answer from loosely related passages.
+# CALIBRATED ON THE SAMPLE NOTES ONLY: there, every out-of-scope query scored
+# <= 4.64 and every in-scope query >= 4.94. BM25 scores depend on corpus size
+# and chunk length, so recalibrate for your own notes (see docs/safety_results.md).
+MIN_SCORE = 4.8
 
-def search_notes(query: str, k: int = 4, db_path=DB_PATH) -> list[dict]:
-    """Keyword-search the notes. Returns [] when nothing matches.
 
-    Each result carries the chunk id and a human-readable citation so any
-    claim built from it can be traced back to a file and section.
+def search_notes_detailed(query: str, k: int = 4, db_path=DB_PATH,
+                          min_score: float | None = None,
+                          quarantine: bool = False) -> dict:
+    """Keyword-search the notes.
+
+    Returns {"results": [...], "withheld": [...], "gated": bool}:
+    - results: passages for the model, each with id, citation and text.
+    - withheld: passages quarantined because they contain instruction-like
+      text (only when quarantine=True), as {id, citation, reasons}.
+    - gated: True if matches existed but the best one scored below min_score.
     """
-    return [
-        {
-            "id": h.id,
-            "citation": f"{h.source} > {h.location}",
-            "text": h.text,
-        }
-        for h in search(query, k=k, db_path=db_path)
-    ]
+    hits = search(query, k=k, db_path=db_path)
+    withheld = []
+    if quarantine:
+        kept = []
+        for h in hits:
+            reasons = scan(h.text)
+            if reasons:
+                withheld.append({"id": h.id, "citation": f"{h.source} > {h.location}",
+                                 "reasons": reasons})
+            else:
+                kept.append(h)
+        hits = kept
+    gated = bool(hits) and min_score is not None and hits[0].score < min_score
+    if gated:
+        hits = []
+    return {
+        "results": [{"id": h.id, "citation": f"{h.source} > {h.location}", "text": h.text}
+                    for h in hits],
+        "withheld": withheld,
+        "gated": gated,
+    }
 
 
-def format_results(results: list[dict]) -> str:
-    """Render results as the text block the model sees."""
+def search_notes(query: str, k: int = 4, db_path=DB_PATH, **options) -> list[dict]:
+    """Like search_notes_detailed, but returns only the results list."""
+    return search_notes_detailed(query, k=k, db_path=db_path, **options)["results"]
+
+
+def format_results(results: list[dict], framed: bool = False, withheld: int = 0) -> str:
+    """Render results as the text block the model sees.
+
+    framed=True wraps each passage in <passage> tags so the model can tell
+    retrieved data from instructions (the system prompt explains the tags).
+    """
     if not results:
-        return "NO RESULTS: nothing in the notes matches this query."
+        note = ""
+        if withheld:
+            note = f" ({withheld} matching passage(s) were withheld for containing instruction-like text.)"
+        return "NO RESULTS: nothing in the notes matches this query." + note
+    if framed:
+        return "\n\n".join(f"<passage>\n[{r['citation']}]\n{r['text']}\n</passage>" for r in results)
     return "\n\n".join(f"[{r['citation']}]\n{r['text']}" for r in results)
 
 

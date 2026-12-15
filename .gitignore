@@ -3,3 +3,4 @@
 sources/
 .cache/
 __pycache__/
+logs/

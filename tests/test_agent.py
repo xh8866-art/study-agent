@@ -46,6 +46,14 @@ class FakeModel:
         return self.script[0] if self.repeat_last else self.script.pop(0)
 
 
+def run(*args, **kwargs):
+    """These tests are about loop mechanics, on a two-passage index whose BM25 scores
+    are far below the real notes' (so the relevance gate is switched off; see
+    test_safety.py for the gate itself)."""
+    kwargs.setdefault("min_score", None)
+    return agent.run(*args, **kwargs)
+
+
 @pytest.fixture
 def model(monkeypatch):
     def install(script, **kw):
@@ -59,7 +67,7 @@ def model(monkeypatch):
 
 def test_search_then_cited_answer(model, db):
     fake = model([call("shuffle"), say(f"Shuffles are expensive {CITE}.")])
-    res = agent.run("Why are shuffles slow?", db_path=db)
+    res = run("Why are shuffles slow?", db_path=db)
     assert res.status == "answered" and res.problems == []
     assert res.answer == f"Shuffles are expensive {CITE}."
     assert res.tokens == 240  # (100+20) per call, two calls
@@ -73,7 +81,7 @@ def test_search_then_cited_answer(model, db):
 
 def test_refusal_after_an_empty_search_is_accepted(model, db):
     model([call("kafka"), say(REFUSAL)])
-    res = agent.run("How does Kafka work?", db_path=db)
+    res = run("How does Kafka work?", db_path=db)
     assert res.status == "answered" and res.answer == REFUSAL
     assert res.steps[0]["result_ids"] == []
 
@@ -82,7 +90,7 @@ def test_refusal_after_an_empty_search_is_accepted(model, db):
 
 def test_rejected_answer_gets_one_revision(model, db):
     fake = model([call("shuffle"), say("Uncited claim."), say(f"Cited claim {CITE}.")])
-    res = agent.run("q", db_path=db)
+    res = run("q", db_path=db)
     assert res.status == "answered" and res.answer == f"Cited claim {CITE}."
     revision = [s for s in res.steps if s["tool"] is None]
     assert len(revision) == 1 and "No citation on" in revision[0]["problems"][0]
@@ -93,7 +101,7 @@ def test_rejected_answer_gets_one_revision(model, db):
 
 def test_two_bad_answers_end_unverified_with_the_problems(model, db):
     model([call("shuffle"), say("bad one."), say("bad two.")])
-    res = agent.run("q", db_path=db)
+    res = run("q", db_path=db)
     assert res.status == "unverified"
     assert res.answer == "bad two."  # kept so a UI can show it with a warning
     assert res.problems and "No citation on" in res.problems[0]
@@ -101,7 +109,7 @@ def test_two_bad_answers_end_unverified_with_the_problems(model, db):
 
 def test_citing_a_passage_that_was_never_retrieved_is_rejected(model, db):
     model([say(f"Shuffles are expensive {CITE}."), say(REFUSAL)])  # answers without searching
-    res = agent.run("q", db_path=db)
+    res = run("q", db_path=db)
     first_problems = res.steps[0]["problems"]
     assert any("does not match any passage" in p for p in first_problems)
     assert res.status == "answered" and res.answer == REFUSAL
@@ -111,21 +119,21 @@ def test_citing_a_passage_that_was_never_retrieved_is_rejected(model, db):
 
 def test_step_cap_stops_a_model_that_keeps_searching(model, db):
     fake = model([call("shuffle")], repeat_last=True)
-    res = agent.run("q", max_steps=3, db_path=db)
+    res = run("q", max_steps=3, db_path=db)
     assert res.status == "step_limit" and res.answer is None
     assert len(fake.seen) == 3
 
 
 def test_a_revision_uses_up_a_step(model, db):
     fake = model([call("shuffle"), say("bad."), say(f"good {CITE}.")])
-    res = agent.run("q", max_steps=2, db_path=db)  # search + rejected answer = 2 steps
+    res = run("q", max_steps=2, db_path=db)  # search + rejected answer = 2 steps
     assert res.status == "step_limit" and res.answer is None
     assert len(fake.seen) == 2
 
 
 def test_token_cap_stops_before_a_call_that_could_exceed_it(model, db):
     fake = model([call("shuffle", prompt=400, completion=100), say(f"x {CITE}.")])
-    res = agent.run("q", token_budget=1000, db_path=db)
+    res = run("q", token_budget=1000, db_path=db)
     # 500 used; next call needs >= 400 (history) + 700 (reply reserve) > 1000
     assert res.status == "token_limit" and res.answer is None
     assert res.tokens == 500 and len(fake.seen) == 1
@@ -135,13 +143,13 @@ def test_token_cap_accounts_for_the_history_the_next_call_must_resend(model, db)
     # 500 used. A reply reserve alone (500 + 700 = 1200) fits in 1300, but the next
     # call also re-sends the 400-token prompt (500 + 400 + 700 = 1600), which does not.
     fake = model([call("shuffle", prompt=400, completion=100), say(f"x {CITE}.")])
-    res = agent.run("q", token_budget=1300, db_path=db)
+    res = run("q", token_budget=1300, db_path=db)
     assert res.status == "token_limit" and len(fake.seen) == 1
 
 
 def test_budget_smaller_than_one_reply_makes_no_call_at_all(model, db):
     fake = model([say("never used")])
-    res = agent.run("q", token_budget=500, db_path=db)
+    res = run("q", token_budget=500, db_path=db)
     assert res.status == "token_limit" and res.tokens == 0 and fake.seen == []
 
 
@@ -156,7 +164,7 @@ def test_budget_smaller_than_one_reply_makes_no_call_at_all(model, db):
 ])
 def test_bad_tool_call_is_returned_to_the_model_as_an_error(model, db, bad_call, error_start):
     fake = model([bad_call, say(REFUSAL)])
-    res = agent.run("q", db_path=db)
+    res = run("q", db_path=db)
     assert res.steps[0]["error"].startswith(error_start)
     assert fake.seen[1][-1]["role"] == "tool"
     assert fake.seen[1][-1]["content"].startswith("ERROR:")
