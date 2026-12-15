@@ -6,7 +6,7 @@ import study_guide as sg
 import workspace
 from chunker import Chunk, group_units
 from tests.decks import add_image_slide, add_text_slide, deck
-from tests.test_app import content_fake, new_app  # noqa: F401 - new_app also sets up credentials via autouse
+from tests.test_app import content_fake, creds, new_app  # noqa: F401 - `creds` is an autouse fixture: the app needs credentials set
 from workspace import build_workspace, group_not_used, not_used_lines, workspace_from_uploads
 
 
