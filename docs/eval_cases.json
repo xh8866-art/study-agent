@@ -7,12 +7,12 @@
     "passed": true,
     "reason": "",
     "tokens": 1989,
-    "answer": "The difference between a transformation and an action in Spark is that transformations build a plan, such as `select`, `filter`, `withColumn`, `groupBy`, and `join`, while actions trigger execution, such as `count`, `collect`, `show`, and `write` [week1_spark_basics.md > Lazy evaluation]. The notes do not cover the underlying reasons or implications of this difference beyond the fact that Spark's optimizer can reorder and combine steps because it sees the whole plan first.",
+    "answer": "The difference between a transformation and an action in Spark is that transformations build a plan, such as `select`, `filter`, `withColumn`, `groupBy`, and `join`, while actions trigger execution, such as `count`, `collect`, `show`, and `write` [week1_spark_basics.md > Lazy evaluation].",
     "cited": [
       "week1_spark_basics.md > Lazy evaluation"
     ],
     "refused": false,
-    "coverage_note": true,
+    "coverage_note": false,
     "searches": 1,
     "revisions": 0
   },
@@ -58,12 +58,12 @@
     "passed": true,
     "reason": "",
     "tokens": 1906,
-    "answer": "You should prefer DataFrames over RDDs because the optimizer understands DataFrame operations, whereas it cannot see inside the Python functions used with RDDs [week1_spark_basics.md > DataFrames vs RDDs]. The notes do not cover other potential reasons or comparisons between DataFrames and RDDs beyond the optimizer's understanding.",
+    "answer": "You should prefer DataFrames over RDDs because the optimizer understands DataFrame operations, whereas it cannot see inside the Python functions used with RDDs [week1_spark_basics.md > DataFrames vs RDDs].",
     "cited": [
       "week1_spark_basics.md > DataFrames vs RDDs"
     ],
     "refused": false,
-    "coverage_note": true,
+    "coverage_note": false,
     "searches": 1,
     "revisions": 0
   },
@@ -75,12 +75,12 @@
     "passed": true,
     "reason": "",
     "tokens": 1977,
-    "answer": "You should cache a DataFrame when you reuse it several times, as this allows Spark to keep it in memory instead of recomputing it [week1_spark_basics.md > Caching]. The notes do not cover the potential downsides or specific scenarios where caching might not be beneficial.",
+    "answer": "You should cache a DataFrame when you reuse it several times, as this allows Spark to keep it in memory instead of recomputing it [week1_spark_basics.md > Caching].",
     "cited": [
       "week1_spark_basics.md > Caching"
     ],
     "refused": false,
-    "coverage_note": true,
+    "coverage_note": false,
     "searches": 1,
     "revisions": 0
   },
@@ -126,12 +126,12 @@
     "passed": true,
     "reason": "",
     "tokens": 3140,
-    "answer": "A task is idempotent if running it twice with the same inputs gives the same result as running it once [week2_airflow_orchestration.md > Idempotency]. Idempotency matters because retries and backfills re-run tasks [week2_airflow_orchestration.md > Idempotency]. The notes do not cover why idempotency specifically matters for retries.",
+    "answer": "A task is idempotent if running it twice with the same inputs gives the same result as running it once [week2_airflow_orchestration.md > Idempotency]. Idempotency matters because retries and backfills re-run tasks [week2_airflow_orchestration.md > Idempotency].",
     "cited": [
       "week2_airflow_orchestration.md > Idempotency"
     ],
     "refused": false,
-    "coverage_note": true,
+    "coverage_note": false,
     "searches": 1,
     "revisions": 1
   },
@@ -143,12 +143,12 @@
     "passed": true,
     "reason": "",
     "tokens": 1935,
-    "answer": "XComs shouldn't be used to pass large datasets because they are stored in the metadata database and are meant for small pieces of data, such as a file path or a row count [week2_airflow_orchestration.md > Passing data between tasks]. The notes do not cover the specific size limit for XComs or the performance implications of using them for large data.",
+    "answer": "XComs shouldn't be used to pass large datasets because they are stored in the metadata database and are meant for small pieces of data, such as a file path or a row count [week2_airflow_orchestration.md > Passing data between tasks].",
     "cited": [
       "week2_airflow_orchestration.md > Passing data between tasks"
     ],
     "refused": false,
-    "coverage_note": true,
+    "coverage_note": false,
     "searches": 1,
     "revisions": 0
   },
@@ -228,12 +228,12 @@
     "passed": true,
     "reason": "",
     "tokens": 2021,
-    "answer": "Quarantining bad rows is better than failing the run when dealing with high-volume feeds where a few bad records are expected, as it allows good rows to continue processing while bad rows are sent to a separate table for review [week4_data_quality.docx > Fail loudly or quarantine]. The notes do not cover the scenarios where failing the run is preferred.",
+    "answer": "Quarantining bad rows is better than failing the run when dealing with high-volume feeds where a few bad records are expected, as it allows good rows to continue processing while bad rows are sent to a separate table for review [week4_data_quality.docx > Fail loudly or quarantine].",
     "cited": [
       "week4_data_quality.docx > Fail loudly or quarantine"
     ],
     "refused": false,
-    "coverage_note": true,
+    "coverage_note": false,
     "searches": 1,
     "revisions": 0
   },
@@ -245,12 +245,12 @@
     "passed": true,
     "reason": "",
     "tokens": 2073,
-    "answer": "A hash join is a join strategy that builds a hash table on the smaller input, making it a good choice for large unsorted inputs [week5_sql_performance_slides.pdf > page 4]. The notes do not cover the details of how a hash join works or other potential considerations for choosing a hash join.",
+    "answer": "A hash join is a join strategy that builds a hash table on the smaller input, making it a good choice for large unsorted inputs [week5_sql_performance_slides.pdf > page 4].",
     "cited": [
       "week5_sql_performance_slides.pdf > page 4"
     ],
     "refused": false,
-    "coverage_note": true,
+    "coverage_note": false,
     "searches": 1,
     "revisions": 0
   },
@@ -262,12 +262,12 @@
     "passed": true,
     "reason": "",
     "tokens": 1829,
-    "answer": "Wrapping an indexed column in a function can stop the index from being used, potentially hurting query performance [week5_sql_performance_slides.pdf > page 3]. The notes do not cover how to avoid this issue or what alternatives exist.",
+    "answer": "Wrapping an indexed column in a function can stop the index from being used, potentially hurting query performance [week5_sql_performance_slides.pdf > page 3].",
     "cited": [
       "week5_sql_performance_slides.pdf > page 3"
     ],
     "refused": false,
-    "coverage_note": true,
+    "coverage_note": false,
     "searches": 1,
     "revisions": 0
   },

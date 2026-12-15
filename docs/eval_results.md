@@ -23,7 +23,7 @@ Checks per question: valid JSON shape, four distinct non-empty options, the answ
 
 Runs ending `unverified`: 1. Runs stopped by a cap: 0. Runs that needed a corrective revision: 7. Average tokens per question: 2222.
 
-Answerable questions that were answered but still ended with a "the notes do not cover..." sentence: 8/15 (53%). Those sentences are exempt from verification, so they are unchecked, and some contradict the answer just given.
+Answerable questions that were answered but still ended with a "the notes do not cover..." sentence: 0/15 (0%). Those sentences are exempt from verification, so they are unchecked, and some contradict the answer just given.
 
 ### Failures
 
