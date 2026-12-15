@@ -18,8 +18,8 @@ iniconfig==2.3.1
 itsdangerous==2.2.0
 Jinja2==3.1.6
 jiter==0.19.0
-jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
+jsonschema==4.26.0
 lxml==6.2.1
 MarkupSafe==3.0.4
 narwhals==2.31.0
@@ -44,6 +44,7 @@ python-dateutil==4.0.0
 python-docx==1.2.0
 python-dotenv==1.2.4
 python-multipart==0.0.34
+python-pptx==1.0.2
 referencing==0.37.0
 requests==2.34.2
 rpds-py==2026.9.1
@@ -59,3 +60,4 @@ urllib3==2.8.0
 uvicorn==0.57.0
 watchdog==7.1.1
 websockets==17.4
+XlsxWriter==3.3.6

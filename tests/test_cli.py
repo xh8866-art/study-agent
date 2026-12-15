@@ -121,3 +121,32 @@ def test_study_guide_topic_on_custom_notes(notes, monkeypatch, capsys):
     monkeypatch.setattr(llm, "chat", content_fake)
     study_guide.main(["kubernetes autoscaling", "--notes", str(notes)])
     assert "No section of your notes matches" in capsys.readouterr().out
+
+
+# --- slide decks in the terminal ---------------------------------------------------------
+
+def test_cli_reports_unused_slides_and_skips_an_unreadable_file(tmp_path, monkeypatch, capsys):
+    from tests.decks import add_image_slide, deck
+    monkeypatch.chdir(tmp_path)
+    folder = tmp_path / "decks"
+    folder.mkdir()
+    deck(folder / "lecture.pptx", n_text=6, extra=lambda prs: add_image_slide(prs))
+    (folder / "broken.pptx").write_bytes(b"not a presentation")
+    monkeypatch.setattr(llm, "chat", content_fake)
+    quiz.main(["1", "--notes", str(folder)])
+    out = capsys.readouterr().out
+    assert "not used: lecture.pptx: 1 not used (no text, probably an image" in out
+    assert "not used: broken.pptx: not used (could not be read" in out
+    assert "questions passed validation" in out
+
+
+def test_cli_groups_slides_into_units(tmp_path, monkeypatch, capsys):
+    from tests.decks import deck
+    monkeypatch.chdir(tmp_path)
+    folder = tmp_path / "decks"
+    folder.mkdir()
+    deck(folder / "lecture.pptx", n_text=12)
+    monkeypatch.setattr(llm, "chat", content_fake)
+    study_guide.main(["--notes", str(folder)])
+    out = capsys.readouterr().out
+    assert "slides 1-" in out and "slide 1:" not in out

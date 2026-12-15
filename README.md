@@ -11,7 +11,7 @@ It is a learning project: a small agent built from scratch to practise grounding
 - **Ask**: answers only from your notes, with a citation like `[week2_airflow_orchestration.md > Idempotency]` on every factual sentence. If nothing in the notes answers, the reply is exactly `I can't find this in your notes.`
 - **Study guide**: "Must know" and "If time" points for the whole notes or one topic, each cited.
 - **Quiz**: multiple-choice questions, each with the word-for-word quote from your notes that proves the answer.
-- Reads Markdown, text, Word (`.docx`) and PDF files.
+- Reads Markdown, text, Word (`.docx`), PowerPoint (`.pptx`) and PDF files. See [slide decks](#slide-decks).
 
 ## Run it
 
@@ -81,7 +81,7 @@ Writes a practice quiz to `docs/sample_quiz.md` (prints it instead with `--notes
 ```bash
 python -m pytest
 ```
-Runs the 312 tests. They use a scripted fake model, so they need no network or credentials, which makes this a quick way to check the install worked.
+Runs the 357 tests. They use a scripted fake model, so they need no network or credentials, which makes this a quick way to check the install worked.
 
 With the sample notes, the guide and quiz commands overwrite the sample files in `docs/`, so `git status` will show them as changed. The weak-match refusal is off for `--notes` folders, because its threshold was tuned on the sample notes.
 
@@ -94,8 +94,8 @@ Both use the same engine, so answers, citations, refusals, checks and safety def
 | Asking | a conversation with history | one question per command |
 | Quiz | take it and get scored | printed or saved with the answers listed; no scoring |
 | Your notes | upload files in the browser | `--notes FOLDER` |
-| Bad files | checked for type, size and readability; skipped with a message | read as they are; one corrupt file stops the command |
-| Feedback | progress bars, withheld passages shown | plain text status and warnings |
+| Bad files | checked for type, size (50 MB each) and readability; skipped with a message | an unreadable file is reported and skipped; no size or type check |
+| Feedback | progress bars, withheld passages shown, a list of slides not used | plain text status and warnings, with the same list of what was not used |
 | Output | on screen, guide downloadable | on screen, or a file with `--out` |
 
 The two do not share notes: files uploaded in the app are not visible to the terminal, and the other way round.
@@ -142,6 +142,17 @@ The model never gets the last word on whether an answer is grounded. The things 
 3. **Coverage notes are policed.** Models like to end answers with "the notes do not cover other details". Those sentences are exempt from citation checks, so one is kept only if it names something from your question that the retrieved passages really lack.
 4. **Study guide and quiz use the same recipe.** The model sees one section at a time and proposes points or questions with a quote; code attaches the citation and rejects anything whose quote is not in the section, or whose wording introduces facts the section does not contain.
 
+## Slide decks
+
+Lecture decks work, with some limits. `.pptx` files are read directly (titles, body text, tables, grouped shapes and **speaker notes**); a PDF export of a deck works too. Files up to 50 MB each.
+
+- **Search and citations use single slides**, so a citation names one slide, like `[lecture.pptx > slide 14: Idempotency]`.
+- **The study guide and quiz use groups of slides** (about 220 words each, labelled `slides 14-19`). One slide is too little to ask a fair question about, and a 150-slide deck would otherwise give 150 "must know" points. The guide is capped at 40 "must know" and 60 "if time" points, spread evenly across the deck, and says when it was cut.
+- **Not everything is read.** Pictures and diagrams are not read (there is no OCR), hidden slides are left out, and slides with under 10 words of text are skipped. The app lists every slide it did not use, with the reason, in the sidebar.
+- Old `.ppt` files are not supported: in PowerPoint use Save As and pick `.pptx` or PDF.
+
+An offline check on synthetic 150-slide decks is in [docs/slide_decks.md](docs/slide_decks.md) (`python scale_check.py` reproduces it). It covers loading, grouping, search and the size limit. It does **not** measure answer, guide or quiz quality on real slides, which has not been done.
+
 ## Results
 
 All on the fictional sample notes, one run at temperature 0 with `databricks-llama-4-maverick`. Small test sets, so treat differences of a case or two as noise. Full tables and failures are in [docs](docs/).
@@ -183,6 +194,7 @@ Every run is also logged to `logs/runs.jsonl` (git-ignored); `python runlog.py` 
 - **The "must know / if time" tiers are the model's guess.** It judges one section at a time and never sees the rest of your notes. Nothing tests this, so read the guide critically. Nothing checks that the guide covers every important idea either.
 - **The relevance gate is tuned on the sample notes.** BM25 scores depend on the corpus, so the threshold may wrongly refuse good questions on your notes. In the app it is on for the sample notes and off by default for uploads.
 - **Search is keyword-based**, not semantic. A question worded very differently from the notes can miss.
+- **Slides are only as searchable as their text.** Keyword search on terse bullets with repeated terminology is the weakest case, and it has only been checked on synthetic decks. Diagram-only content cannot be found.
 - **Quarantine is blunt.** A flagged passage is withheld whole, including its legitimate content. White text in a PDF cannot be detected as hidden; only the scanner covers it.
 - **Citations show where, not that it means the same.** Code checks quotes and vocabulary; whether a sentence fairly summarises its source is only spot-checked by a second model on a small sample.
 - **Gemini was not evaluated.** Its free quota is too small for the eval suite, so there are no Gemini pass rates here.
@@ -198,13 +210,14 @@ Uploaded files are processed in temporary storage and their text is sent to the 
 |---|---|
 | `app.py`, `workspace.py` | Streamlit app and safe upload handling |
 | `agent.py`, `tools.py`, `verify.py`, `guard.py` | agent loop, search tool and relevance gate, answer checks, injection defences |
-| `loader.py`, `chunker.py`, `index.py` | read files, split into citable sections, SQLite FTS5 index |
+| `loader.py`, `chunker.py`, `index.py` | read files (including slides), split into citable sections, group slides into study units, SQLite FTS5 index |
 | `study_guide.py`, `quiz.py` | grounded guide and quiz generation |
 | `llm.py` | the only file that talks to a model: providers, cache, retries, quota errors |
 | `evals.py`, `evalset.json`, `attacks.py`, `runlog.py` | answer-quality evals, the attack eval, run logging |
 | `sample_notes/`, `adversarial_notes/` | a fictional course, and notes with planted attacks |
-| `docs/` | eval and safety results, providers, sample outputs |
-| `tests/` | 312 tests with a scripted fake model; no network needed |
+| `scale_check.py` | offline check of a 150-slide deck (loading, grouping, search, limits) |
+| `docs/` | eval and safety results, providers, slide-deck check, sample outputs |
+| `tests/` | 357 tests with a scripted fake model; no network needed |
 
 To re-run the evals yourself: `python evals.py` and `python attacks.py` (roughly 10 to 25 minutes each on Databricks the first time; repeat runs come from the cache).
 
