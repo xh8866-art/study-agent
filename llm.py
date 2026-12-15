@@ -14,6 +14,7 @@ model is used when MODEL is not set.
 import hashlib
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -32,6 +33,21 @@ PROVIDERS = {
     # The Gemini free tier allows only a few requests a minute, so wait longer.
     "gemini": ("gemini-3.5-flash", "gemini-3.1-flash-lite", 5),
 }
+
+
+class QuotaExceeded(RuntimeError):
+    """A daily quota is used up. Waiting a few seconds will not help, so do not retry."""
+
+
+def _daily_quota_message(err: RateLimitError, model: str) -> str | None:
+    """A readable message if this 429 is a per-day limit (Gemini's free tier has one), else None."""
+    text = str(getattr(err, "body", None) or err)
+    if "per day" not in text.lower() and "perday" not in text.lower():
+        return None
+    wait = re.search(r"retry in ([0-9hms.]+)", text)
+    when = f" It resets in about {wait.group(1).split('.')[0]}." if wait else ""
+    return (f"The free daily request quota for {model} is used up.{when} "
+            "Wait, pick another model, or switch to Databricks (MODEL in .env).")
 
 
 def provider_of(model: str) -> str:
@@ -145,7 +161,10 @@ def chat(messages: list[dict], tools: list[dict] | None = None,
         try:
             resp = client.chat.completions.create(**payload)
             break
-        except RateLimitError:
+        except RateLimitError as err:
+            message = _daily_quota_message(err, model)
+            if message:
+                raise QuotaExceeded(message) from err
             if attempt == MAX_RETRIES - 1:
                 raise
             time.sleep(first_delay * 2 ** attempt)  # databricks 1, 2, 4, 8s; gemini 5, 10, 20, 40s

@@ -250,3 +250,22 @@ def test_unknown_provider_is_a_clear_error(monkeypatch):
     monkeypatch.delenv("MODEL", raising=False)
     with pytest.raises(RuntimeError, match="PROVIDER must be one of"):
         llm.default_model()
+
+
+def daily_quota(model="gemini-3.5-flash"):
+    resp = httpx.Response(429, request=httpx.Request("POST", "https://example.invalid"))
+    body = [{"error": {"message": "Quota exceeded ... Generate content requests per day limit exceeded on "
+                                  "Free Tier. Please retry in 3h54m12.72011276s."}}]
+    return openai.RateLimitError("quota", response=resp, body=body)
+
+
+def test_a_daily_quota_error_fails_fast_with_a_readable_message(env):
+    fake = env.install([daily_quota(), "never reached"])
+    with pytest.raises(llm.QuotaExceeded, match=r"gemini-3.5-flash is used up.*3h54m12.*Databricks"):
+        llm.complete(MSGS, model="gemini-3.5-flash")
+    assert fake.calls == 1 and env.sleeps == []
+
+
+def test_a_per_minute_limit_is_still_retried(env):
+    env.install([rate_limit(), "ok"])
+    assert llm.complete(MSGS, model="gemini-3.5-flash") == "ok"
