@@ -23,8 +23,7 @@ from quiz import LETTERS, QuizResult, generate_quiz
 from verify import CITATION, COVERAGE, REFUSAL, normalize, split_sentences
 
 EVALSET = Path("evalset.json")
-DEFAULT_JUDGE_MODEL = "databricks-meta-llama-3-3-70b-instruct"
-JUDGE_MODEL = os.environ.get("JUDGE_MODEL") or DEFAULT_JUDGE_MODEL
+JUDGE_MODEL = llm.default_judge_model()
 JUDGE_SAMPLE = 8  # answered cases judged; keep small, judge calls are the costly part
 
 

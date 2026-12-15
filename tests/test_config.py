@@ -34,7 +34,7 @@ class FakeClient:
 def fake(monkeypatch, tmp_path):
     client = FakeClient()
     monkeypatch.setattr(llm, "CACHE_DIR", tmp_path / "cache")
-    monkeypatch.setattr(llm, "_make_client", lambda: client)
+    monkeypatch.setattr(llm, "_make_client", lambda provider="databricks": client)
     return client
 
 
@@ -88,13 +88,13 @@ def test_trailing_slash_in_host_is_harmless(monkeypatch, host):
 
 def test_env_example_documents_every_setting_the_code_reads():
     env = parse_env(".env.example")
-    assert {"DATABRICKS_HOST", "DATABRICKS_TOKEN", "MODEL", "JUDGE_MODEL"} <= set(env)
+    assert {"DATABRICKS_HOST", "DATABRICKS_TOKEN", "MODEL", "JUDGE_MODEL", "PROVIDER", "GEMINI_API_KEY"} <= set(env)
 
 
 def test_env_example_defaults_match_the_code():
     env = parse_env(".env.example")
     assert env["MODEL"] == llm.DEFAULT_MODEL
-    assert env["JUDGE_MODEL"] == evals.DEFAULT_JUDGE_MODEL
+    assert env["JUDGE_MODEL"] == llm.PROVIDERS["databricks"][1]
 
 
 def test_env_example_contains_placeholders_not_real_values():
@@ -109,3 +109,19 @@ def test_env_example_is_committed_but_env_is_ignored():
     tracked = subprocess.run(["git", "ls-files", ".env.example", ".env"],
                              capture_output=True, text=True).stdout.split()
     assert ".env.example" in tracked and ".env" not in tracked
+
+
+def test_gemini_needs_its_key_and_says_how_to_get_one(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="GEMINI_API_KEY.*aistudio"):
+        llm._make_client("gemini")
+
+
+def test_gemini_client_points_at_the_openai_compatible_endpoint(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    assert str(llm._make_client("gemini").base_url).startswith("https://generativelanguage.googleapis.com/v1beta/openai")
+
+
+def test_env_example_gemini_key_is_a_placeholder():
+    env = parse_env(".env.example")
+    assert env["GEMINI_API_KEY"] == "paste-your-key-here" and env["PROVIDER"] == "databricks"

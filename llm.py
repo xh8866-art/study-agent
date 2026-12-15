@@ -3,6 +3,13 @@
 Every other module calls chat() or complete(); none talk to a provider
 directly. That keeps providers swappable and puts caching and retries in
 one place.
+
+Two providers, both through the OpenAI-compatible protocol:
+  databricks  Foundation Model APIs (the default)
+  gemini      Google AI Studio's OpenAI-compatible endpoint (free tier)
+The provider follows the model name: names starting with "gemini" go to Gemini,
+everything else to Databricks. PROVIDER in .env picks which provider's default
+model is used when MODEL is not set.
 """
 import hashlib
 import json
@@ -18,13 +25,43 @@ load_dotenv()
 CACHE_DIR = Path(".cache")
 MAX_RETRIES = 5
 DEFAULT_MODEL = "databricks-llama-4-maverick"  # override with MODEL in .env
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+PROVIDERS = {
+    # name: (default chat model, default judge model, first retry delay in seconds)
+    "databricks": (DEFAULT_MODEL, "databricks-meta-llama-3-3-70b-instruct", 1),
+    # The Gemini free tier allows only a few requests a minute, so wait longer.
+    "gemini": ("gemini-2.5-flash", "gemini-2.5-flash-lite", 5),
+}
+
+
+def provider_of(model: str) -> str:
+    return "gemini" if model.lower().startswith("gemini") else "databricks"
+
+
+def default_provider() -> str:
+    name = (os.environ.get("PROVIDER") or "databricks").lower()
+    if name not in PROVIDERS:
+        raise RuntimeError(f"PROVIDER must be one of {', '.join(PROVIDERS)}, not {name!r}.")
+    return name
 
 
 def default_model() -> str:
-    return os.environ.get("MODEL") or DEFAULT_MODEL
+    return os.environ.get("MODEL") or PROVIDERS[default_provider()][0]
 
 
-def _make_client() -> OpenAI:
+def default_judge_model() -> str:
+    """A different model from the chat model where possible, to reduce self-grading."""
+    return os.environ.get("JUDGE_MODEL") or PROVIDERS[default_provider()][1]
+
+
+def _make_client(provider: str = "databricks") -> OpenAI:
+    if provider == "gemini":
+        if not os.environ.get("GEMINI_API_KEY"):
+            raise RuntimeError(
+                "Missing GEMINI_API_KEY. Create a free key in Google AI Studio "
+                "(aistudio.google.com/apikey) and add it to .env."
+            )
+        return OpenAI(api_key=os.environ["GEMINI_API_KEY"], base_url=GEMINI_BASE_URL)
     # Databricks Foundation Model APIs speak the OpenAI protocol.
     missing = [k for k in ("DATABRICKS_HOST", "DATABRICKS_TOKEN") if not os.environ.get(k)]
     if missing:
@@ -52,8 +89,10 @@ def _parse(resp) -> dict:
         "content": msg.content,  # None when the model only made tool calls
         "tool_calls": [
             # `arguments` stays a JSON string, exactly as the model wrote it
-            {"id": t.id, "name": t.function.name, "arguments": t.function.arguments}
-            for t in (msg.tool_calls or [])
+            # Gemini's compatibility layer can leave the id empty; the reply that
+            # carries the tool result needs one, so make one up.
+            {"id": t.id or f"call_{i}", "name": t.function.name, "arguments": t.function.arguments}
+            for i, t in enumerate(msg.tool_calls or [])
         ],
         "usage": {
             "prompt_tokens": getattr(usage, "prompt_tokens", 0) or 0,
@@ -71,14 +110,20 @@ def chat(messages: list[dict], tools: list[dict] | None = None,
     So a replayed run reports the same token counts as the original, which
     keeps any token budget deterministic even though no API call was made.
     """
+    model = model or default_model()
+    provider = provider_of(model)
     payload = {
-        "model": model or default_model(),
+        "model": model,
         "messages": messages,
         "max_tokens": max_tokens,
         "temperature": temperature,
     }
     if tools:  # only when used, so tool-free requests keep their cache keys
         payload["tools"] = tools
+    if provider == "gemini":
+        # Gemini 2.5 models "think" by default and the thinking tokens count
+        # against max_tokens, which can leave the reply empty. Turn it off.
+        payload["reasoning_effort"] = "none"
 
     path = _cache_path(payload)
     if path.exists():
@@ -86,7 +131,8 @@ def chat(messages: list[dict], tools: list[dict] | None = None,
         if "response" in cached:  # older entries (plain text only) count as a miss
             return cached["response"]
 
-    client = _make_client()
+    client = _make_client(provider)
+    first_delay = PROVIDERS[provider][2]
     for attempt in range(MAX_RETRIES):
         try:
             resp = client.chat.completions.create(**payload)
@@ -94,7 +140,7 @@ def chat(messages: list[dict], tools: list[dict] | None = None,
         except RateLimitError:
             if attempt == MAX_RETRIES - 1:
                 raise
-            time.sleep(2 ** attempt)  # 1s, 2s, 4s, 8s
+            time.sleep(first_delay * 2 ** attempt)  # databricks 1, 2, 4, 8s; gemini 5, 10, 20, 40s
 
     result = _parse(resp)
     CACHE_DIR.mkdir(exist_ok=True)

@@ -54,16 +54,17 @@ class FakeClient:
 @pytest.fixture
 def env(monkeypatch, tmp_path):
     """Isolated cache dir, recorded (not real) sleeps, and a way to install a fake client."""
-    sleeps = []
+    sleeps, used = [], []
     monkeypatch.setattr(llm, "CACHE_DIR", tmp_path / "cache")
     monkeypatch.setattr(llm.time, "sleep", sleeps.append)
 
     def install(script):
         fake = FakeClient(script)
-        monkeypatch.setattr(llm, "_make_client", lambda: fake)
+        used.clear()
+        monkeypatch.setattr(llm, "_make_client", lambda provider="databricks": used.append(provider) or fake)
         return fake
 
-    return SimpleNamespace(install=install, sleeps=sleeps, cache=tmp_path / "cache")
+    return SimpleNamespace(install=install, sleeps=sleeps, cache=tmp_path / "cache", providers=used)
 
 
 def test_second_identical_call_comes_from_cache(env):
@@ -171,3 +172,58 @@ def test_old_text_only_cache_entry_is_treated_as_a_miss(env):
     path.write_text('{"request": {}, "text": "stale"}')  # the Day 1 cache format
     assert llm.complete(MSGS, model="m") == "fresh"
     assert fake.calls == 1
+
+
+# --- providers ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("model, provider", [
+    ("gemini-2.5-flash", "gemini"), ("Gemini-2.5-Flash-Lite", "gemini"),
+    ("databricks-llama-4-maverick", "databricks"), ("anything-else", "databricks"),
+])
+def test_provider_follows_the_model_name(model, provider):
+    assert llm.provider_of(model) == provider
+
+
+def test_gemini_models_use_the_gemini_client_and_turn_thinking_off(env):
+    fake = env.install(["hi"])
+    llm.complete(MSGS, model="gemini-2.5-flash")
+    assert env.providers == ["gemini"]
+    assert fake.payloads[0]["reasoning_effort"] == "none"
+
+
+def test_databricks_requests_are_unchanged_by_the_gemini_support(env):
+    fake = env.install(["hi"])
+    llm.complete(MSGS, model="databricks-llama-4-maverick")
+    assert env.providers == ["databricks"] and "reasoning_effort" not in fake.payloads[0]
+
+
+def test_gemini_waits_longer_between_retries(env):
+    env.install([rate_limit(), rate_limit(), "ok"])
+    assert llm.complete(MSGS, model="gemini-2.5-flash") == "ok"
+    assert env.sleeps == [5, 10]
+
+
+def test_a_missing_tool_call_id_is_filled_in(env):
+    env.install([tool_call("search_notes", "{}", call_id=None), "done"])
+    reply = llm.chat(MSGS, model="gemini-2.5-flash")
+    assert reply["tool_calls"][0]["id"] == "call_0"
+
+
+def test_default_model_follows_the_provider_setting(monkeypatch):
+    monkeypatch.delenv("MODEL", raising=False)
+    monkeypatch.delenv("JUDGE_MODEL", raising=False)
+    monkeypatch.setenv("PROVIDER", "gemini")
+    assert llm.default_model() == llm.PROVIDERS["gemini"][0]
+    assert llm.default_judge_model() == llm.PROVIDERS["gemini"][1]
+    monkeypatch.setenv("MODEL", "gemini-2.5-pro")
+    assert llm.default_model() == "gemini-2.5-pro"
+    monkeypatch.delenv("PROVIDER")
+    monkeypatch.delenv("MODEL")
+    assert llm.default_model() == llm.DEFAULT_MODEL
+
+
+def test_unknown_provider_is_a_clear_error(monkeypatch):
+    monkeypatch.setenv("PROVIDER", "openai")
+    monkeypatch.delenv("MODEL", raising=False)
+    with pytest.raises(RuntimeError, match="PROVIDER must be one of"):
+        llm.default_model()
