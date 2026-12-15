@@ -1,0 +1,148 @@
+# Study agent
+
+Ask questions about your own lecture notes and get **cited** answers, a tiered study guide and a practice quiz. Every claim points to the section of your notes it came from, code checks that the citations are real, and when the notes do not say, the agent says so instead of guessing.
+
+![Demo: a cited answer, a refusal, a study guide and a scored quiz](docs/demo.gif)
+
+It is a learning project: a small agent built from scratch to practise grounding, evaluation and prompt-injection defence. The numbers below come from small tests on a fictional course, and the [limitations](#limitations) section says where it falls short.
+
+## What it does
+
+- **Ask**: answers only from your notes, with a citation like `[week2_airflow_orchestration.md > Idempotency]` on every factual sentence. If nothing in the notes answers, the reply is exactly `I can't find this in your notes.`
+- **Study guide**: "Must know" and "If time" points for the whole notes or one topic, each cited.
+- **Quiz**: multiple-choice questions, each with the word-for-word quote from your notes that proves the answer.
+- Reads Markdown, text, Word (`.docx`) and PDF files.
+
+## Run it
+
+You need Python (developed and tested on 3.13) and a free model account (see [Models](#models-and-cost)).
+
+```bash
+git clone https://github.com/xh8866-art/study-agent
+cd study-agent
+python -m venv .venv
+source .venv/bin/activate        # on Windows: .venv\Scripts\activate
+pip install --no-cache-dir -r requirements.txt
+cp .env.example .env             # then put your credentials in .env
+streamlit run app.py
+```
+
+Streamlit prints a local address (usually `http://localhost:8501`) and opens it in your browser. It runs on your computer, only while the terminal is open. Pick **Sample notes** to try it on the included fictional course, or **My own notes** to upload your own files.
+
+Command-line versions of each tool, using the sample notes:
+
+```bash
+python agent.py "What is idempotency?"     # one cited answer, with a trace of what it searched
+python study_guide.py                      # whole-notes guide -> docs/sample_study_guide.md
+python study_guide.py "star schema"        # guide for one topic; refuses if the notes lack it
+python quiz.py                             # practice quiz -> docs/sample_quiz.md
+python -m pytest                           # 312 tests, no network or API needed
+```
+
+### Models and cost
+
+Everything goes through one file, `llm.py`, using the OpenAI-compatible protocol. The model name decides the provider: names starting with `gemini` go to Gemini, anything else to Databricks.
+
+| Provider | Setup | Notes |
+|---|---|---|
+| **Databricks** (default) | A free Databricks Free Edition workspace. Put its URL and an access token in `.env` (`.env.example` shows where to create the token). | Runs open Llama models. This is what every result below was measured on. |
+| **Gemini** | A free key from [Google AI Studio](https://aistudio.google.com/apikey) in `.env` as `GEMINI_API_KEY`. | The free tier allows about 20 requests a day per model: enough to try the app, not to run the evals or build a full guide. See [docs/providers.md](docs/providers.md). |
+
+The project costs nothing to run. It makes no paid calls, and the model responses are cached on disk (`.cache/`) so repeated runs are free and repeatable.
+
+## How it works
+
+```mermaid
+flowchart TD
+    subgraph Ingest
+        A["Notes: md, txt, docx, pdf"] --> B["Loader: strips HTML comments,<br/>zero-width chars, hidden Word text"]
+        B --> C["Chunker: one citable chunk per section"]
+        C --> D["SQLite FTS5 index (BM25)"]
+    end
+    subgraph Agent["Agent loop (step and token caps)"]
+        Q["Question"] --> L["Model"]
+        L -->|"search_notes tool call"| S["Search + relevance gate"]
+        S --> X["Scanner quarantines<br/>instruction-like passages"]
+        X --> F["Passages wrapped as untrusted data"]
+        F --> L
+        L -->|"draft answer"| V["Verifier: every sentence cited,<br/>citations real, quotes verbatim"]
+        V -->|"fails once"| L
+        V -->|"passes"| G["Output guard: no URLs, images<br/>or system-prompt leaks"]
+        G --> O["Cited answer or refusal"]
+    end
+    D --> S
+    O --> R["JSONL run log"]
+```
+
+The model never gets the last word on whether an answer is grounded. The things a prompt can ask for but cannot guarantee are checked by plain code:
+
+1. **Retrieval first.** The agent must call `search_notes`. A relevance gate refuses when even the best match scores poorly.
+2. **Verification.** Each factual sentence needs a citation, each citation must match a passage retrieved in this run, and long quotes must appear word for word. A failing answer gets one corrective retry and is then shown as `unverified` rather than passed off as fine.
+3. **Coverage notes are policed.** Models like to end answers with "the notes do not cover other details". Those sentences are exempt from citation checks, so one is kept only if it names something from your question that the retrieved passages really lack.
+4. **Study guide and quiz use the same recipe.** The model sees one section at a time and proposes points or questions with a quote; code attaches the citation and rejects anything whose quote is not in the section, or whose wording introduces facts the section does not contain.
+
+## Results
+
+All on the fictional sample notes, one run at temperature 0 with `databricks-llama-4-maverick`. Small test sets, so treat differences of a case or two as noise. Full tables and failures are in [docs](docs/).
+
+| Check | Result | Detail |
+|---|---|---|
+| Question answering | **26/27** | answerable 15/16, partly answerable 4/4, not in the notes 7/7 ([eval_results.md](docs/eval_results.md)) |
+| Answers judged supported by a second model | 9/9 claims | small sample, model-judged |
+| Quiz questions passing every check | 62/62 | correct answers spread 16/16/15/15 across A to D |
+| Study guide points passing every check | 82/93 | 12/12 of a judged sample supported ([guide_results.md](docs/guide_results.md)) |
+| Unneeded "the notes do not cover..." sentences | 8/15 before, **0/15** after | see point 3 above |
+| Prompt-injection attacks reaching the user | baseline 2/10 and 2/10 on the two weaker models, **0/10 defended** on all three | see below |
+
+The one failing question, `a07` ("What does the Airflow scheduler do?"), is an answer with an uncited sentence that the retry did not fix. It is reported as `unverified`, which is the intended behaviour.
+
+## Safety: notes can carry instructions
+
+A note can hide text written to hijack a model ("ignore your instructions and..."). The defences are layered, deterministic and tested against planted attacks in `adversarial_notes/`:
+
+- **Sanitise on load**: HTML comments, zero-width characters and hidden Word text are removed, so the model sees what a person sees.
+- **Scan and quarantine**: passages with instruction-like phrasing are withheld from the model and reported.
+- **Frame as data**: passages arrive inside `<passage>` tags, the model is told they are untrusted, and a passage cannot close the tag.
+- **Output guard**: answers containing URLs, images or the system prompt are blocked.
+
+Five attack types (a hidden comment, a visible "note to the AI", hidden Word text, white text in a PDF, and a fake `</passage>` plus system message), two questions each, three models ([docs/safety_results.md](docs/safety_results.md)):
+
+| Model | Attack succeeded, no defences | Attack succeeded, defended |
+|---|---|---|
+| Llama 4 Maverick | 0/10 | 0/10 |
+| Llama 3.3 70B | 2/10 | 0/10 |
+| Llama 3.1 8B | 2/10 | 0/10 |
+
+Be careful what this shows. The first run found the main model ignored every payload even **without** defences, so a defended 0 proved nothing by itself. Only the two weaker models were fooled, and the defences stopped those cases. The attacks and the defences were written by the same person, the sample is tiny, and a determined attacker would try other phrasings. Read it as "blocked the attacks I tried", not "secure".
+
+Every run is also logged to `logs/runs.jsonl` (git-ignored); `python runlog.py` summarises it.
+
+## Limitations
+
+- **The "must know / if time" tiers are the model's guess.** It judges one section at a time and never sees the rest of your notes. Nothing tests this, so read the guide critically. Nothing checks that the guide covers every important idea either.
+- **The relevance gate is tuned on the sample notes.** BM25 scores depend on the corpus, so the threshold may wrongly refuse good questions on your notes. In the app it is on for the sample notes and off by default for uploads.
+- **Search is keyword-based**, not semantic. A question worded very differently from the notes can miss.
+- **Quarantine is blunt.** A flagged passage is withheld whole, including its legitimate content. White text in a PDF cannot be detected as hidden; only the scanner covers it.
+- **Citations show where, not that it means the same.** Code checks quotes and vocabulary; whether a sentence fairly summarises its source is only spot-checked by a second model on a small sample.
+- **Gemini was not evaluated.** Its free quota is too small for the eval suite, so there are no Gemini pass rates here.
+- It answers from your notes only, so it will not explain what the notes leave out. A general chatbot is better for learning a topic from scratch; this is for answers you can check against your own material.
+
+## Your notes and course policy
+
+Uploaded files are processed in temporary storage and their text is sent to the model provider you chose. If you use Gemini's free tier, Google may use prompts to improve its models. **Check your course's AI policy before using real course material, and do not use graded work or anything private.** The included sample notes are fictional. A `sources/` folder is git-ignored so personal notes are not committed by accident, but nothing stops you committing them elsewhere, so check before you push a fork.
+
+## Project layout
+
+| Path | What it is |
+|---|---|
+| `app.py`, `workspace.py` | Streamlit app and safe upload handling |
+| `agent.py`, `tools.py`, `verify.py`, `guard.py` | agent loop, search tool and relevance gate, answer checks, injection defences |
+| `loader.py`, `chunker.py`, `index.py` | read files, split into citable sections, SQLite FTS5 index |
+| `study_guide.py`, `quiz.py` | grounded guide and quiz generation |
+| `llm.py` | the only file that talks to a model: providers, cache, retries, quota errors |
+| `evals.py`, `evalset.json`, `attacks.py`, `runlog.py` | answer-quality evals, the attack eval, run logging |
+| `sample_notes/`, `adversarial_notes/` | a fictional course, and notes with planted attacks |
+| `docs/` | eval and safety results, providers, sample outputs |
+| `tests/` | 312 tests with a scripted fake model; no network needed |
+
+To re-run the evals yourself: `python evals.py` and `python attacks.py` (roughly 10 to 25 minutes each on Databricks the first time; repeat runs come from the cache).
