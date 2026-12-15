@@ -17,15 +17,42 @@ It is a learning project: a small agent built from scratch to practise grounding
 
 You need Python (developed and tested on 3.13) and a free model account (see [Models](#models-and-cost)).
 
+Run these in a terminal, one block at a time (not all pasted at once, because step 5 needs you to edit a file first).
+
+1. Get the code:
+
 ```bash
 git clone https://github.com/xh8866-art/study-agent
 cd study-agent
-python -m venv .venv
-source .venv/bin/activate        # on Windows: .venv\Scripts\activate
+```
+
+2. Create an isolated environment. Use `python3` if `python` is not found. On Windows, activate with `.venv\Scripts\activate` instead of the second line.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+3. Install the requirements (a few minutes):
+
+```bash
 pip install --no-cache-dir -r requirements.txt
-cp .env.example .env             # then put your credentials in .env
+```
+
+4. Create your settings file:
+
+```bash
+cp .env.example .env
+```
+
+5. Open `.env` in a text editor and fill in your credentials (see [Models](#models-and-cost) for where to get them). The file starts with a dot, so Finder hides it: from the terminal use `open -e .env` on a Mac or `nano .env` anywhere. Save it.
+
+6. Start the app:
+
+```bash
 streamlit run app.py
 ```
+
 
 Streamlit prints a local address (usually `http://localhost:8501`) and opens it in your browser. It runs on your computer, only while the terminal is open. Pick **Sample notes** to try it on the included fictional course, or **My own notes** to upload your own files.
 
