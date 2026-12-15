@@ -2,6 +2,10 @@
 
 The (source, location) pair is what later becomes a citation, e.g.
   week2_airflow_orchestration.md > Idempotency
+
+Anything that is not used (an image-only slide, a hidden slide, a fragment
+under MIN_WORDS, an unreadable file) can be recorded: pass a list as `skipped`
+and each loader appends a Skipped(source, location, reason) to it.
 """
 import re
 import warnings
@@ -9,12 +13,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from docx import Document
+from pptx import Presentation
+from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pypdf import PdfReader
 
 from guard import strip_hidden
 
 MIN_WORDS = 10  # drop tiny fragments such as a title line with no real content
-SUPPORTED = {".md", ".txt", ".pdf", ".docx"}
+SUPPORTED = {".md", ".txt", ".pdf", ".docx", ".pptx"}
 
 
 @dataclass
@@ -24,8 +30,22 @@ class Section:
     text: str
 
 
-def _keep(sections: list[Section]) -> list[Section]:
-    return [s for s in sections if len(s.text.split()) >= MIN_WORDS]
+@dataclass
+class Skipped:
+    source: str
+    location: str  # "slide 4", "page 7", a heading, or "(file)" for a whole file
+    reason: str
+
+
+def _keep(sections: list[Section], skipped: list[Skipped] | None = None) -> list[Section]:
+    kept = []
+    for s in sections:
+        words = len(s.text.split())
+        if words >= MIN_WORDS:
+            kept.append(s)
+        elif skipped is not None and words:   # empty ones are reported by the loader that knows why
+            skipped.append(Skipped(s.source, s.location, f"only {words} word(s) of text (under {MIN_WORDS})"))
+    return kept
 
 
 def _clean(text: str, sanitize: bool) -> str:
@@ -34,7 +54,7 @@ def _clean(text: str, sanitize: bool) -> str:
     return strip_hidden(text) if sanitize else text
 
 
-def load_markdown(path: Path, sanitize: bool = True) -> list[Section]:
+def load_markdown(path: Path, sanitize: bool = True, skipped: list[Skipped] | None = None) -> list[Section]:
     sections, heading, lines = [], path.stem, []
     for line in _clean(path.read_text(encoding="utf-8"), sanitize).splitlines():
         m = re.match(r"^#{1,6}\s+(.*)", line)
@@ -44,12 +64,12 @@ def load_markdown(path: Path, sanitize: bool = True) -> list[Section]:
         else:
             lines.append(line)
     sections.append(Section(path.name, heading, "\n".join(lines).strip()))
-    return _keep(sections)
+    return _keep(sections, skipped)
 
 
-def load_text(path: Path, sanitize: bool = True) -> list[Section]:
+def load_text(path: Path, sanitize: bool = True, skipped: list[Skipped] | None = None) -> list[Section]:
     text = _clean(path.read_text(encoding="utf-8"), sanitize)
-    return _keep([Section(path.name, path.stem, text)])
+    return _keep([Section(path.name, path.stem, text)], skipped)
 
 
 def _paragraph_text(p, sanitize: bool) -> str:
@@ -59,7 +79,7 @@ def _paragraph_text(p, sanitize: bool) -> str:
     return _clean(p.text, sanitize)
 
 
-def load_docx(path: Path, sanitize: bool = True) -> list[Section]:
+def load_docx(path: Path, sanitize: bool = True, skipped: list[Skipped] | None = None) -> list[Section]:
     sections, heading, lines = [], path.stem, []
     for p in Document(path).paragraphs:
         style = p.style.name or ""
@@ -71,36 +91,109 @@ def load_docx(path: Path, sanitize: bool = True) -> list[Section]:
             bullet = "- " if "List" in style else ""
             lines.append(bullet + text)
     sections.append(Section(path.name, heading, "\n".join(lines).strip()))
-    return _keep(sections)
+    return _keep(sections, skipped)
 
 
-def load_pdf(path: Path, sanitize: bool = True) -> list[Section]:
+def load_pdf(path: Path, sanitize: bool = True, skipped: list[Skipped] | None = None) -> list[Section]:
     sections = []
     for i, page in enumerate(PdfReader(path).pages, start=1):
         # PDFs cannot be checked for hidden text (colour is not exposed), so only
         # zero-width characters are removed here; guard.scan() covers the rest.
         text = _clean((page.extract_text() or ""), sanitize).strip()
         if not text:
-            # Typical of scanned PDFs: the page is an image, so there is no text.
-            warnings.warn(
-                f"{path.name} page {i} has no extractable text "
-                "(scanned image?) and was skipped; OCR is not supported",
-                stacklevel=2,
-            )
+            # Typical of scanned PDFs and image-only slides: no text to read.
+            if skipped is not None:
+                skipped.append(Skipped(path.name, f"page {i}", "no text, probably an image (OCR is not supported)"))
+            else:
+                warnings.warn(
+                    f"{path.name} page {i} has no extractable text "
+                    "(scanned image?) and was skipped; OCR is not supported",
+                    stacklevel=2,
+                )
         sections.append(Section(path.name, f"page {i}", text))
-    return _keep(sections)
+    return _keep(sections, skipped)
+
+
+# --- PowerPoint -----------------------------------------------------------------------------
+
+def _frame_lines(frame) -> list[str]:
+    return [p.text.strip() for p in frame.paragraphs if p.text.strip()]
+
+
+def _shape_lines(shape) -> list[str]:
+    """Text of a shape: text frames, table cells, and anything inside groups."""
+    if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+        return [line for child in shape.shapes for line in _shape_lines(child)]
+    if getattr(shape, "has_table", False) and shape.has_table:
+        rows = (" | ".join(c.text.strip() for c in row.cells if c.text.strip()) for row in shape.table.rows)
+        return [r for r in rows if r]
+    if getattr(shape, "has_text_frame", False) and shape.has_text_frame:
+        return _frame_lines(shape.text_frame)
+    return []
+
+
+def _slide_title(slide) -> str:
+    title = slide.shapes.title.text.strip() if slide.shapes.title is not None else ""
+    title = re.sub(r"[\[\]>\n\r]+", " ", title)   # these would break the "file > location" citation format
+    return " ".join(title.split())[:60]
+
+
+def load_pptx(path: Path, sanitize: bool = True, skipped: list[Skipped] | None = None) -> list[Section]:
+    """One Section per slide: title, body text, table cells and speaker notes.
+
+    Hidden slides are left out when sanitising (the author chose not to show
+    them). Pictures are not read, so an image-only slide is skipped.
+    """
+    sections = []
+
+    def skip(location: str, reason: str) -> None:
+        if skipped is not None:
+            skipped.append(Skipped(path.name, location, reason))
+
+    for i, slide in enumerate(Presentation(path).slides, start=1):
+        if sanitize and slide._element.get("show") == "0":
+            skip(f"slide {i}", "hidden slide")
+            continue
+        title_shape = slide.shapes.title
+        lines = [] if title_shape is None else _frame_lines(title_shape.text_frame)
+        for shape in slide.shapes:
+            if title_shape is not None and shape.shape_id == title_shape.shape_id:
+                continue
+            lines.extend(_shape_lines(shape))
+        notes = _frame_lines(slide.notes_slide.notes_text_frame) if slide.has_notes_slide else []
+        if notes:
+            lines.append("Speaker notes: " + " ".join(notes))
+        text = _clean("\n".join(lines), sanitize).strip()
+        title = _slide_title(slide)
+        location = f"slide {i}: {title}" if title else f"slide {i}"
+        if not text:
+            skip(f"slide {i}", "no text, probably an image (OCR is not supported)")
+        sections.append(Section(path.name, location, text))
+    return _keep(sections, skipped)
 
 
 LOADERS = {".md": load_markdown, ".txt": load_text,
-           ".pdf": load_pdf, ".docx": load_docx}
+           ".pdf": load_pdf, ".docx": load_docx, ".pptx": load_pptx}
 
 
-def load_folder(folder: str | Path, sanitize: bool = True) -> list[Section]:
-    """Load every supported file in a folder (sorted, so output is stable)."""
+def load_folder(folder: str | Path, sanitize: bool = True,
+                skipped: list[Skipped] | None = None) -> list[Section]:
+    """Load every supported file in a folder (sorted, so output is stable).
+
+    With `skipped` given, an unreadable file is recorded there and the rest
+    still load. Without it, the error is raised.
+    """
     out = []
     for path in sorted(Path(folder).iterdir()):
-        if path.suffix.lower() in SUPPORTED:
-            out.extend(LOADERS[path.suffix.lower()](path, sanitize))
+        suffix = path.suffix.lower()
+        if suffix not in SUPPORTED:
+            continue
+        try:
+            out.extend(LOADERS[suffix](path, sanitize, skipped))
+        except Exception as err:  # noqa: BLE001 - any parser error means "unreadable"
+            if skipped is None:
+                raise
+            skipped.append(Skipped(path.name, "(file)", f"could not be read ({type(err).__name__})"))
     return out
 
 

@@ -10,6 +10,7 @@ from loader import Section
 
 MAX_WORDS = 200
 OVERLAP_SENTENCES = 1
+UNIT_WORDS = 220   # a study unit is about this long: several slides or pages together
 
 
 @dataclass
@@ -56,6 +57,47 @@ def chunk_sections(sections: list[Section]) -> list[Chunk]:
             seen[base] = n + 1
             chunks.append(Chunk(f"{base}-{n}", sec.source, sec.location, text))
     return chunks
+
+
+_SLIDE_OR_PAGE = re.compile(r"^(slide|page) (\d+)")
+
+
+def group_units(chunks: list[Chunk], target_words: int = UNIT_WORDS) -> list[Chunk]:
+    """Study units for the guide and quiz: consecutive slides or PDF pages joined into groups.
+
+    One slide is a few bullets, too little to ask a fair question about or to
+    rank as "core" on its own, and a 150-slide deck would give 150 "must know"
+    points. So consecutive slides/pages of the same file are merged until a group
+    reaches `target_words`, labelled like "slides 7-12". Search keeps the single
+    slides (a citation should name one slide); only generation uses the groups.
+    Sections from Markdown, text and Word files are already section-sized and
+    pass through unchanged, as does a slide that is longer than the target.
+    """
+    units, run = [], []
+
+    def flush():
+        if len(run) == 1:
+            units.append(run[0])
+        elif run:
+            first, last = run[0], run[-1]
+            kind = _SLIDE_OR_PAGE.match(first.location).group(1)
+            a, b = _SLIDE_OR_PAGE.match(first.location).group(2), _SLIDE_OR_PAGE.match(last.location).group(2)
+            label = f"{kind}s {a}-{b}"
+            units.append(Chunk(f"{first.source}#{_slug(label)}", first.source, label,
+                               "\n\n".join(r.text for r in run)))
+        run.clear()
+
+    for ch in chunks:
+        if not _SLIDE_OR_PAGE.match(ch.location):
+            flush()
+            units.append(ch)
+            continue
+        words = sum(len(r.text.split()) for r in run)
+        if run and (run[0].source != ch.source or words + len(ch.text.split()) > target_words):
+            flush()
+        run.append(ch)
+    flush()
+    return units
 
 
 if __name__ == "__main__":

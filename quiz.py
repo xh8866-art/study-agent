@@ -180,15 +180,18 @@ def render_markdown(items: list[dict], title: str = "Practice quiz") -> str:
 
 def main(argv: list[str]) -> None:
     """python quiz.py [QUESTIONS_PER_SECTION] [--notes FOLDER] [--out FILE]"""
-    from chunker import chunk_sections
+    from chunker import chunk_sections, group_units
     from loader import load_folder
-    from workspace import output_target, parse_cli
+    from workspace import not_used_lines, output_target, parse_cli
 
     cli = parse_cli(argv)
     per = int(cli.rest[0]) if cli.rest and cli.rest[0].isdigit() else 2
-    chunks = chunk_sections(load_folder(cli.notes))
+    not_used: list = []
+    chunks = group_units(chunk_sections(load_folder(cli.notes, skipped=not_used)))
     if not chunks:
-        raise SystemExit(f"No readable notes (.md, .txt, .docx, .pdf) in {cli.notes}")
+        raise SystemExit(f"No readable notes (.md, .txt, .docx, .pdf, .pptx) in {cli.notes}")
+    for line in not_used_lines(not_used):
+        print(f"  not used: {line}")
     res = generate_quiz(chunks, per_chunk=per)
     print(f"{len(res.items)} of {res.attempted} generated questions passed validation")
     for r in res.rejected:

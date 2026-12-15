@@ -1,0 +1,3 @@
+# Upload limit per file, in MB (matches MAX_FILE_BYTES in workspace.py).
+[server]
+maxUploadSize = 50

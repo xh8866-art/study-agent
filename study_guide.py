@@ -32,6 +32,8 @@ from verify import normalize
 
 MUST_PER_CHUNK = 1   # a guide where everything is "must know" has no tiers
 MAX_POINTS_PER_CHUNK = 3
+MAX_MUST = 40            # a longer "must know" list stops being a study guide
+MAX_LATER = 60
 MAX_POINT_WORDS = 40
 MAX_NOVEL_SHARE = 0.34  # share of a point's content words absent from its passage
 TIERS = {"core": "must", "detail": "later"}
@@ -71,6 +73,7 @@ class GuideResult:
     rejected: list[dict] = field(default_factory=list)   # each has "problems"
     skipped: list[dict] = field(default_factory=list)    # chunks not sent to the model
     note: str = ""                                       # e.g. why the guide is empty
+    cut: dict = field(default_factory=dict)              # {"must": (kept, total), ...} when the length cap applied
 
     @property
     def items(self) -> list[dict]:
@@ -136,7 +139,15 @@ def _ask(chunk: Chunk, model: str | None) -> dict | None:
     return None
 
 
-def generate_guide(chunks: list[Chunk], model: str | None = None, progress=None) -> GuideResult:
+def spread(items: list, cap: int) -> list:
+    """`cap` items taken evenly from across the list, in order (not just the first ones)."""
+    if len(items) <= cap:
+        return items
+    return [items[int(i * len(items) / cap)] for i in range(cap)]
+
+
+def generate_guide(chunks: list[Chunk], model: str | None = None, progress=None,
+                   max_must: int = MAX_MUST, max_later: int = MAX_LATER) -> GuideResult:
     """`progress(done, total)`, if given, is called after each passage (for a UI)."""
     result = GuideResult()
     seen: set[str] = set()
@@ -173,6 +184,11 @@ def generate_guide(chunks: list[Chunk], model: str | None = None, progress=None)
             (result.must if tier == "must" else result.later).append(item)
     if progress:
         progress(len(chunks), len(chunks))
+    for tier, cap in (("must", max_must), ("later", max_later)):
+        items = getattr(result, tier)
+        if len(items) > cap:   # keep an even spread over the notes, not just the start of them
+            result.cut[tier] = (cap, len(items))
+            setattr(result, tier, spread(items, cap))
     return result
 
 
@@ -217,6 +233,10 @@ def render_markdown(result: GuideResult, title: str = "Study guide") -> str:
                 source = file
             out.append(f"- {it['point']} [{it['citation']}]")
         out.append("")
+    if result.cut:
+        names = {"must": '"must know" points', "later": '"if time" points'}
+        parts = [f"{kept} of {total} {names[tier]}" for tier, (kept, total) in result.cut.items()]
+        out += [f"_Length cap: showing {' and '.join(parts)}, spread evenly across your notes._", ""]
     return "\n".join(out)
 
 
@@ -224,7 +244,7 @@ def guide_metrics(result: GuideResult) -> dict:
     problems = [p.split(":")[0] for r in result.rejected for p in r["problems"]]
     return {"attempted": result.attempted, "passed": len(result.items),
             "must": len(result.must), "later": len(result.later),
-            "rejected": len(result.rejected), "skipped": len(result.skipped),
+            "rejected": len(result.rejected), "skipped": len(result.skipped), "cut": dict(result.cut),
             "problems": problems}
 
 
@@ -295,17 +315,20 @@ def render_results(result: GuideResult, judge: dict | None, model: str) -> str:
 
 def main(argv: list[str]) -> None:
     """python study_guide.py [TOPIC] [--notes FOLDER] [--out FILE] [--skip-judge]"""
-    from chunker import chunk_sections
+    from chunker import chunk_sections, group_units
     from loader import load_folder
-    from workspace import output_target, parse_cli
+    from workspace import not_used_lines, output_target, parse_cli
 
     cli = parse_cli(argv)
     skip_judge = "--skip-judge" in cli.rest
     topic = " ".join(a for a in cli.rest if a != "--skip-judge")
 
-    chunks = chunk_sections(load_folder(cli.notes))
+    not_used: list = []
+    chunks = group_units(chunk_sections(load_folder(cli.notes, skipped=not_used)))
     if not chunks:
-        raise SystemExit(f"No readable notes (.md, .txt, .docx, .pdf) in {cli.notes}")
+        raise SystemExit(f"No readable notes (.md, .txt, .docx, .pdf, .pptx) in {cli.notes}")
+    for line in not_used_lines(not_used):
+        print(f"  not used: {line}")
     note = ""
     if topic:
         chunks, note = chunks_for_topic(topic, chunks)

@@ -201,13 +201,15 @@ def run(question: str, max_steps: int = MAX_STEPS, token_budget: int = TOKEN_BUD
 
 def main(argv: list[str]) -> None:
     """python agent.py [--notes FOLDER] "question" """
-    from workspace import build_workspace, parse_cli
+    from workspace import build_workspace, not_used_lines, parse_cli
 
     cli = parse_cli(argv)
     ws = build_workspace(cli.notes)
     try:
         if not ws.chunks:
-            raise SystemExit(f"No readable notes (.md, .txt, .docx, .pdf) in {cli.notes}")
+            raise SystemExit(f"No readable notes (.md, .txt, .docx, .pdf, .pptx) in {cli.notes}")
+        for line in not_used_lines(ws.not_used):
+            print(f"  not used: {line}")
         # The weak-match gate is tuned on the sample notes only, so it is off for your own.
         res = run(" ".join(cli.rest) or "What is idempotency?", db_path=ws.db_path,
                   min_score=MIN_SCORE if cli.is_sample else None)

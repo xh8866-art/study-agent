@@ -15,7 +15,8 @@ import quiz
 import study_guide
 from tools import MIN_SCORE
 from verify import REFUSAL
-from workspace import MAX_FILES, build_workspace, workspace_from_uploads
+from workspace import (MAX_FILE_BYTES, MAX_FILES, MB, build_workspace, not_used_lines,
+                       workspace_from_uploads)
 
 SAMPLE_FOLDER = "sample_notes"
 MODEL_CHOICES = ["databricks-llama-4-maverick", "databricks-meta-llama-3-3-70b-instruct", "gemini-2.5-flash"]
@@ -41,7 +42,8 @@ def sidebar():
         ws = sample_workspace()
     else:
         st.sidebar.warning(UPLOAD_NOTICE)
-        files = st.sidebar.file_uploader(f"Up to {MAX_FILES} files", type=["md", "txt", "pdf", "docx"],
+        files = st.sidebar.file_uploader(f"Up to {MAX_FILES} files, {MAX_FILE_BYTES // MB} MB each",
+                                         type=["md", "txt", "pdf", "docx", "pptx"],
                                          accept_multiple_files=True, key="uploads")
         if st.sidebar.button("Use these notes", disabled=not files):
             old = st.session_state.pop("upload_ws", None)
@@ -59,6 +61,11 @@ def sidebar():
         st.error("No readable notes found.")
         st.stop()
     st.sidebar.caption(f"{len(ws.sources)} file(s), {len(ws.chunks)} sections: " + ", ".join(ws.sources))
+    if ws.not_used:
+        with st.sidebar.expander(f"{len(ws.not_used)} slide(s) or section(s) not used"):
+            st.caption("These could not be searched or cited. Pictures and diagrams are not read (no OCR).")
+            for line in not_used_lines(ws.not_used):
+                st.write(line)
     if ws.flagged:
         st.sidebar.warning(f"{len(ws.flagged)} section(s) contain instruction-like text and are withheld "
                            "from the model: " + "; ".join(f["citation"] for f in ws.flagged))
@@ -138,7 +145,7 @@ def guide_tab(ws, model, missing) -> None:
              "The tiers are the model's judgement of each section on its own, so read them critically.")
     topic = st.text_input("Topic (leave empty for the whole notes)", key="guide_topic")
     if st.button("Build study guide", disabled=bool(missing), key="guide_go"):
-        chunks, note = (study_guide.chunks_for_topic(topic, ws.chunks) if topic else (ws.chunks, ""))
+        chunks, note = (study_guide.chunks_for_topic(topic, ws.units) if topic else (ws.units, ""))
         bar = st.progress(0.0, text="Reading sections...")
         try:
             result = study_guide.generate_guide(
@@ -166,7 +173,7 @@ def quiz_tab(ws, model, missing) -> None:
     n = st.slider("Number of questions", 3, 10, 5, key="quiz_n")
     topic = st.text_input("Topic (leave empty to sample the whole notes)", key="quiz_topic")
     if st.button("Make a quiz", disabled=bool(missing), key="quiz_go"):
-        pool, note = (study_guide.chunks_for_topic(topic, ws.chunks) if topic else (ws.chunks, ""))
+        pool, note = (study_guide.chunks_for_topic(topic, ws.units) if topic else (ws.units, ""))
         if note:
             st.info(note)
         else:
