@@ -94,12 +94,24 @@ def load_docx(path: Path, sanitize: bool = True, skipped: list[Skipped] | None =
     return _keep(sections, skipped)
 
 
+# PDF text extraction can glue a label onto the next word ("Wk 2-3OLTP databases"), which
+# turns the term into one unsearchable token ("3oltp"). A lone number stuck to a capitalised
+# word gets a space; sizes such as "10GB" are left alone.
+_GLUED = re.compile(
+    r"(?<![A-Za-z0-9.])(\d{1,2})(?=(?!(?:[KMGTP]i?B|[KMGT]?[Bb]ps|[KMG]Hz)\b)(?:[A-Z]{2,}|[A-Z][a-z]))"
+)
+
+
+def _unglue(text: str) -> str:
+    return _GLUED.sub(r"\1 ", text)
+
+
 def load_pdf(path: Path, sanitize: bool = True, skipped: list[Skipped] | None = None) -> list[Section]:
     sections = []
     for i, page in enumerate(PdfReader(path).pages, start=1):
         # PDFs cannot be checked for hidden text (colour is not exposed), so only
         # zero-width characters are removed here; guard.scan() covers the rest.
-        text = _clean((page.extract_text() or ""), sanitize).strip()
+        text = _unglue(_clean((page.extract_text() or ""), sanitize)).strip()
         if not text:
             # Typical of scanned PDFs and image-only slides: no text to read.
             if skipped is not None:

@@ -81,7 +81,7 @@ Writes a practice quiz to `docs/sample_quiz.md` (prints it instead with `--notes
 ```bash
 python -m pytest
 ```
-Runs the 357 tests. They use a scripted fake model, so they need no network or credentials, which makes this a quick way to check the install worked.
+Runs the 358 tests. They use a scripted fake model, so they need no network or credentials, which makes this a quick way to check the install worked.
 
 With the sample notes, the guide and quiz commands overwrite the sample files in `docs/`, so `git status` will show them as changed. The weak-match refusal is off for `--notes` folders, because its threshold was tuned on the sample notes.
 
@@ -219,7 +219,7 @@ Uploaded files are processed in temporary storage and their text is sent to the 
 | `sample_notes/`, `adversarial_notes/` | a fictional course, and notes with planted attacks |
 | `scale_check.py` | offline check of a 150-slide deck (loading, grouping, search, limits) |
 | `docs/` | eval and safety results, providers, slide-deck check, sample outputs |
-| `tests/` | 357 tests with a scripted fake model; no network needed |
+| `tests/` | 358 tests with a scripted fake model; no network needed |
 
 To re-run the evals yourself: `python evals.py` and `python attacks.py` (roughly 10 to 25 minutes each on Databricks the first time; repeat runs come from the cache).
 
