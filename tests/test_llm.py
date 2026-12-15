@@ -177,7 +177,7 @@ def test_old_text_only_cache_entry_is_treated_as_a_miss(env):
 # --- providers ---------------------------------------------------------------------
 
 @pytest.mark.parametrize("model, provider", [
-    ("gemini-2.5-flash", "gemini"), ("Gemini-2.5-Flash-Lite", "gemini"),
+    ("gemini-3.5-flash", "gemini"), ("Gemini-2.5-Flash-Lite", "gemini"),
     ("databricks-llama-4-maverick", "databricks"), ("anything-else", "databricks"),
 ])
 def test_provider_follows_the_model_name(model, provider):
@@ -186,9 +186,32 @@ def test_provider_follows_the_model_name(model, provider):
 
 def test_gemini_models_use_the_gemini_client_and_turn_thinking_off(env):
     fake = env.install(["hi"])
-    llm.complete(MSGS, model="gemini-2.5-flash")
+    llm.complete(MSGS, model="gemini-3.5-flash")
     assert env.providers == ["gemini"]
     assert fake.payloads[0]["reasoning_effort"] == "none"
+
+
+def test_gemini_lite_models_keep_default_thinking_because_they_reject_the_setting(env):
+    fake = env.install(["hi"])
+    llm.complete(MSGS, model="gemini-3.1-flash-lite")
+    assert "reasoning_effort" not in fake.payloads[0]
+
+
+def test_a_thought_signature_on_a_tool_call_is_kept(env):
+    fake = env.install([tool_call("search_notes", "{}")])
+    orig = fake._create
+    def with_signature(**payload):
+        resp = orig(**payload)
+        resp.choices[0].message.tool_calls[0].extra_content = {"google": {"thought_signature": "sig"}}
+        return resp
+    fake.chat.completions.create = with_signature
+    call = llm.chat(MSGS, model="gemini-3.5-flash")["tool_calls"][0]
+    assert call["extra_content"] == {"google": {"thought_signature": "sig"}}
+
+
+def test_tool_calls_without_extra_data_have_no_extra_key(env):
+    env.install([tool_call("search_notes", "{}")])
+    assert "extra_content" not in llm.chat(MSGS, model="m")["tool_calls"][0]
 
 
 def test_databricks_requests_are_unchanged_by_the_gemini_support(env):
@@ -199,13 +222,13 @@ def test_databricks_requests_are_unchanged_by_the_gemini_support(env):
 
 def test_gemini_waits_longer_between_retries(env):
     env.install([rate_limit(), rate_limit(), "ok"])
-    assert llm.complete(MSGS, model="gemini-2.5-flash") == "ok"
+    assert llm.complete(MSGS, model="gemini-3.5-flash") == "ok"
     assert env.sleeps == [5, 10]
 
 
 def test_a_missing_tool_call_id_is_filled_in(env):
     env.install([tool_call("search_notes", "{}", call_id=None), "done"])
-    reply = llm.chat(MSGS, model="gemini-2.5-flash")
+    reply = llm.chat(MSGS, model="gemini-3.5-flash")
     assert reply["tool_calls"][0]["id"] == "call_0"
 
 
@@ -215,8 +238,8 @@ def test_default_model_follows_the_provider_setting(monkeypatch):
     monkeypatch.setenv("PROVIDER", "gemini")
     assert llm.default_model() == llm.PROVIDERS["gemini"][0]
     assert llm.default_judge_model() == llm.PROVIDERS["gemini"][1]
-    monkeypatch.setenv("MODEL", "gemini-2.5-pro")
-    assert llm.default_model() == "gemini-2.5-pro"
+    monkeypatch.setenv("MODEL", "gemini-3.5-pro")
+    assert llm.default_model() == "gemini-3.5-pro"
     monkeypatch.delenv("PROVIDER")
     monkeypatch.delenv("MODEL")
     assert llm.default_model() == llm.DEFAULT_MODEL

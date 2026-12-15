@@ -150,7 +150,8 @@ def _run(question: str, max_steps: int, token_budget: int, db_path,
             "role": "assistant", "content": reply["content"],
             "tool_calls": [
                 {"id": c["id"], "type": "function",
-                 "function": {"name": c["name"], "arguments": c["arguments"]}}
+                 "function": {"name": c["name"], "arguments": c["arguments"]},
+                 **({"extra_content": c["extra_content"]} if c.get("extra_content") else {})}
                 for c in reply["tool_calls"]
             ],
         })

@@ -6,6 +6,7 @@ passages support the claims made, reported separately and labelled as such.
 
     python evals.py                # everything
     python evals.py --skip-judge   # deterministic parts only
+    python evals.py --suffix=_gemini   # write docs/eval_results_gemini.md instead (use with MODEL=gemini-...)
 """
 import json
 import os
@@ -224,7 +225,8 @@ def render_report(model: str, quiz: dict, qa: dict, rows: list[dict], judge: dic
     return "\n".join(out)
 
 
-def main(skip_judge: bool = False) -> None:
+def main(skip_judge: bool = False, suffix: str = "") -> None:
+    """`suffix` names a separate pair of output files, e.g. "_gemini" -> docs/eval_results_gemini.md."""
     chunks = chunk_sections(load_folder("sample_notes"))
     build_index(chunks)
 
@@ -242,10 +244,11 @@ def main(skip_judge: bool = False) -> None:
         judge = judge_sample(pairs)
 
     Path("docs").mkdir(exist_ok=True)
-    Path("docs/eval_results.md").write_text(render_report(llm.default_model(), quiz, qa, rows, judge) + "\n")
-    Path("docs/eval_cases.json").write_text(json.dumps(rows, indent=2) + "\n")
-    print(f"\nQA: {qa['passed']}/{qa['total']} passed. Wrote docs/eval_results.md and docs/eval_cases.json")
+    Path(f"docs/eval_results{suffix}.md").write_text(render_report(llm.default_model(), quiz, qa, rows, judge) + "\n")
+    Path(f"docs/eval_cases{suffix}.json").write_text(json.dumps(rows, indent=2) + "\n")
+    print(f"\nQA: {qa['passed']}/{qa['total']} passed. Wrote docs/eval_results{suffix}.md and docs/eval_cases{suffix}.json")
 
 
 if __name__ == "__main__":
-    main(skip_judge="--skip-judge" in sys.argv)
+    out = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--suffix=")), "")
+    main(skip_judge="--skip-judge" in sys.argv, suffix=out)

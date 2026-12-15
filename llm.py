@@ -30,7 +30,7 @@ PROVIDERS = {
     # name: (default chat model, default judge model, first retry delay in seconds)
     "databricks": (DEFAULT_MODEL, "databricks-meta-llama-3-3-70b-instruct", 1),
     # The Gemini free tier allows only a few requests a minute, so wait longer.
-    "gemini": ("gemini-2.5-flash", "gemini-2.5-flash-lite", 5),
+    "gemini": ("gemini-3.5-flash", "gemini-3.1-flash-lite", 5),
 }
 
 
@@ -81,19 +81,26 @@ def _cache_path(payload: dict) -> Path:
     return CACHE_DIR / (hashlib.sha256(blob).hexdigest() + ".json")
 
 
+def _tool_call(t, i: int) -> dict:
+    # `arguments` stays a JSON string, exactly as the model wrote it. Gemini's
+    # compatibility layer can leave the id empty, and the message carrying the
+    # tool result needs one, so make one up.
+    call = {"id": t.id or f"call_{i}", "name": t.function.name, "arguments": t.function.arguments}
+    # Gemini 3 attaches a "thought signature" to each tool call and rejects the
+    # next request if it is not sent back unchanged. Keep whatever extra data came.
+    extra = getattr(t, "extra_content", None) or (getattr(t, "model_extra", None) or {}).get("extra_content")
+    if extra:
+        call["extra_content"] = extra
+    return call
+
+
 def _parse(resp) -> dict:
     """Reduce a provider response to plain JSON-safe data."""
     msg = resp.choices[0].message
     usage = resp.usage
     return {
         "content": msg.content,  # None when the model only made tool calls
-        "tool_calls": [
-            # `arguments` stays a JSON string, exactly as the model wrote it
-            # Gemini's compatibility layer can leave the id empty; the reply that
-            # carries the tool result needs one, so make one up.
-            {"id": t.id or f"call_{i}", "name": t.function.name, "arguments": t.function.arguments}
-            for i, t in enumerate(msg.tool_calls or [])
-        ],
+        "tool_calls": [_tool_call(t, i) for i, t in enumerate(msg.tool_calls or [])],
         "usage": {
             "prompt_tokens": getattr(usage, "prompt_tokens", 0) or 0,
             "completion_tokens": getattr(usage, "completion_tokens", 0) or 0,
@@ -120,9 +127,10 @@ def chat(messages: list[dict], tools: list[dict] | None = None,
     }
     if tools:  # only when used, so tool-free requests keep their cache keys
         payload["tools"] = tools
-    if provider == "gemini":
-        # Gemini 2.5 models "think" by default and the thinking tokens count
-        # against max_tokens, which can leave the reply empty. Turn it off.
+    if provider == "gemini" and "lite" not in model.lower():
+        # Gemini "thinks" by default and the thinking tokens count against
+        # max_tokens, which can leave the reply empty. Turn it off. The "lite"
+        # models reject this setting (HTTP 400), so they keep their default.
         payload["reasoning_effort"] = "none"
 
     path = _cache_path(payload)

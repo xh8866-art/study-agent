@@ -197,3 +197,13 @@ def test_a_note_about_a_missing_part_of_the_question_survives(model, db):
     model([call("shuffle"), say(answer)])
     res = run("Why are shuffles slow and how does Kafka handle them?", db_path=db)
     assert res.answer == answer and res.dropped_notes == []
+
+
+def test_a_tool_calls_extra_data_is_sent_back_to_the_model(model, db):
+    sig = {"google": {"thought_signature": "sig"}}
+    first = call("shuffle")
+    first["tool_calls"][0]["extra_content"] = sig
+    fake = model([first, say(f"Shuffles are expensive {CITE}.")])
+    run("Why are shuffles slow?", db_path=db)
+    echoed = fake.seen[1][2]["tool_calls"][0]
+    assert echoed["extra_content"] == sig and echoed["function"]["name"] == "search_notes"
