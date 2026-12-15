@@ -146,3 +146,7 @@ Uploaded files are processed in temporary storage and their text is sent to the 
 | `tests/` | 312 tests with a scripted fake model; no network needed |
 
 To re-run the evals yourself: `python evals.py` and `python attacks.py` (roughly 10 to 25 minutes each on Databricks the first time; repeat runs come from the cache).
+
+## License
+
+[MIT](LICENSE). The sample notes are fictional and included for demonstration.
