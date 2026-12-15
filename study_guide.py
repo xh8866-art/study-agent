@@ -294,32 +294,25 @@ def render_results(result: GuideResult, judge: dict | None, model: str) -> str:
 
 
 def main(argv: list[str]) -> None:
+    """python study_guide.py [TOPIC] [--notes FOLDER] [--out FILE] [--skip-judge]"""
     from chunker import chunk_sections
     from loader import load_folder
+    from workspace import output_target, parse_cli
 
-    out_path = "docs/sample_study_guide.md"
-    notes = "sample_notes"
-    args = list(argv)
-    for flag in ("--notes", "--out"):
-        if flag in args:
-            i = args.index(flag)
-            value = args[i + 1]
-            del args[i:i + 2]
-            if flag == "--notes":
-                notes = value
-            else:
-                out_path = value
-    skip_judge = "--skip-judge" in args
-    args = [a for a in args if a != "--skip-judge"]
-    topic = " ".join(args)
+    cli = parse_cli(argv)
+    skip_judge = "--skip-judge" in cli.rest
+    topic = " ".join(a for a in cli.rest if a != "--skip-judge")
 
-    chunks = chunk_sections(load_folder(notes))
+    chunks = chunk_sections(load_folder(cli.notes))
+    if not chunks:
+        raise SystemExit(f"No readable notes (.md, .txt, .docx, .pdf) in {cli.notes}")
     note = ""
     if topic:
         chunks, note = chunks_for_topic(topic, chunks)
     result = generate_guide(chunks)
     result.note = note
-    title = f"Study guide: {topic}" if topic else "DS 301 study guide (sample notes)"
+    title = f"Study guide: {topic}" if topic else (
+        "DS 301 study guide (sample notes)" if cli.is_sample else "Study guide")
     text = render_markdown(result, title)
     m = guide_metrics(result)
     print(f"{m['passed']} of {m['attempted']} generated points passed validation "
@@ -331,9 +324,13 @@ def main(argv: list[str]) -> None:
     if topic and not result.items:
         print(note or "No points passed validation.")
         return
-    Path(out_path).write_text(text)
-    print(f"wrote {out_path}")
-    if not topic:  # the results report is for the whole-notes run
+    target = output_target(cli, "docs/sample_study_guide.md")
+    if target:
+        Path(target).write_text(text)
+        print(f"wrote {target}")
+    else:
+        print("\n" + text)
+    if not topic and cli.is_sample:  # the results report describes the sample-notes run only
         judge = None if skip_judge else judge_sample(result, chunks)
         Path("docs/guide_results.md").write_text(render_results(result, judge, llm.default_model()) + "\n")
         print("wrote docs/guide_results.md")

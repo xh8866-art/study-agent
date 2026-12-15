@@ -178,16 +178,33 @@ def render_markdown(items: list[dict], title: str = "Practice quiz") -> str:
     return "\n".join(out) + "\n"
 
 
-if __name__ == "__main__":
-    import sys
+def main(argv: list[str]) -> None:
+    """python quiz.py [QUESTIONS_PER_SECTION] [--notes FOLDER] [--out FILE]"""
     from chunker import chunk_sections
     from loader import load_folder
+    from workspace import output_target, parse_cli
 
-    per = int(sys.argv[1]) if len(sys.argv) > 1 else 2
-    res = generate_quiz(chunk_sections(load_folder("sample_notes")), per_chunk=per)
+    cli = parse_cli(argv)
+    per = int(cli.rest[0]) if cli.rest and cli.rest[0].isdigit() else 2
+    chunks = chunk_sections(load_folder(cli.notes))
+    if not chunks:
+        raise SystemExit(f"No readable notes (.md, .txt, .docx, .pdf) in {cli.notes}")
+    res = generate_quiz(chunks, per_chunk=per)
     print(f"{len(res.items)} of {res.attempted} generated questions passed validation")
     for r in res.rejected:
         print(f"  rejected [{r['citation']}]: {'; '.join(r['problems'])}")
-    with open("docs/sample_quiz.md", "w") as f:
-        f.write(render_markdown(res.items, "DS 301 practice quiz (sample notes)"))
-    print("wrote docs/sample_quiz.md")
+    title = "DS 301 practice quiz (sample notes)" if cli.is_sample else "Practice quiz"
+    text = render_markdown(res.items, title)
+    target = output_target(cli, "docs/sample_quiz.md")
+    if target:
+        with open(target, "w") as f:
+            f.write(text)
+        print(f"wrote {target}")
+    else:
+        print("\n" + text)
+
+
+if __name__ == "__main__":
+    import sys
+
+    main(sys.argv[1:])

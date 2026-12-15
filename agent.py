@@ -199,14 +199,20 @@ def run(question: str, max_steps: int = MAX_STEPS, token_budget: int = TOKEN_BUD
     return result
 
 
-if __name__ == "__main__":
-    import sys
-    from chunker import chunk_sections
-    from index import build_index
-    from loader import load_folder
+def main(argv: list[str]) -> None:
+    """python agent.py [--notes FOLDER] "question" """
+    from workspace import build_workspace, parse_cli
 
-    build_index(chunk_sections(load_folder("sample_notes")))
-    res = run(" ".join(sys.argv[1:]) or "What is idempotency?")
+    cli = parse_cli(argv)
+    ws = build_workspace(cli.notes)
+    try:
+        if not ws.chunks:
+            raise SystemExit(f"No readable notes (.md, .txt, .docx, .pdf) in {cli.notes}")
+        # The weak-match gate is tuned on the sample notes only, so it is off for your own.
+        res = run(" ".join(cli.rest) or "What is idempotency?", db_path=ws.db_path,
+                  min_score=MIN_SCORE if cli.is_sample else None)
+    finally:
+        ws.close()
     print(f"status: {res.status}   tokens: {res.tokens}")
     for i, s in enumerate(res.steps, 1):
         if s["tool"] is None:
@@ -220,3 +226,9 @@ if __name__ == "__main__":
         label = "BLOCKED" if res.status == "blocked" else "UNVERIFIED"
         print(f"  {label}: {res.problems}")
     print(f"\n{res.answer}")
+
+
+if __name__ == "__main__":
+    import sys
+
+    main(sys.argv[1:])

@@ -75,3 +75,44 @@ def workspace_from_uploads(files: list[tuple[str, bytes]]) -> Workspace:
                 continue
             used.add(base)
     return build_workspace(notes, skipped, holder)
+
+
+# --- command-line options shared by agent.py, quiz.py and study_guide.py -----------------
+
+SAMPLE_FOLDER = "sample_notes"
+
+
+@dataclass
+class CliArgs:
+    notes: str
+    out: str | None
+    rest: list[str]
+
+    @property
+    def is_sample(self) -> bool:
+        return Path(self.notes).resolve() == Path(SAMPLE_FOLDER).resolve()
+
+
+def parse_cli(argv: list[str]) -> CliArgs:
+    """Pull `--notes FOLDER` and `--out FILE` out of argv; everything else is returned in `rest`.
+
+    Exits with a plain message (no traceback) on a missing value or a missing folder.
+    """
+    args, values = list(argv), {"--notes": SAMPLE_FOLDER, "--out": None}
+    for flag in values:
+        if flag in args:
+            i = args.index(flag)
+            if i + 1 >= len(args) or args[i + 1].startswith("--"):
+                raise SystemExit(f"{flag} needs a value, for example: {flag} my_notes" if flag == "--notes"
+                                 else f"{flag} needs a file name, for example: {flag} guide.md")
+            values[flag] = args[i + 1]
+            del args[i:i + 2]
+    if not Path(values["--notes"]).is_dir():
+        raise SystemExit(f"Notes folder not found: {values['--notes']}")
+    return CliArgs(notes=values["--notes"], out=values["--out"], rest=args)
+
+
+def output_target(cli: CliArgs, sample_default: str) -> str | None:
+    """Where to write results: the sample files for the sample notes, otherwise only where the
+    user asked (--out), else None meaning "print". That keeps private notes out of tracked files."""
+    return cli.out or (sample_default if cli.is_sample else None)

@@ -56,7 +56,7 @@ streamlit run app.py
 
 Streamlit prints a local address (usually `http://localhost:8501`) and opens it in your browser. It runs on your computer, only while the terminal is open. Pick **Sample notes** to try it on the included fictional course, or **My own notes** to upload your own files.
 
-Optional command-line versions of each tool, using the sample notes (run them with the virtual environment active and credentials in `.env`):
+Optional command-line versions of each tool (run them with the virtual environment active and credentials in `.env`). They use the sample notes unless you add `--notes YOUR_FOLDER`, for example `python agent.py --notes sources "What is idempotency?"`. The `sources/` folder is git-ignored, so it is a safe place for your own notes.
 
 ```bash
 python agent.py "What is idempotency?"
@@ -66,7 +66,7 @@ Asks one question and prints a cited answer, with a trace of what it searched.
 ```bash
 python study_guide.py
 ```
-Builds the whole-notes study guide and saves it to `docs/sample_study_guide.md`.
+Builds the whole-notes study guide and saves it to `docs/sample_study_guide.md`. With `--notes`, it prints the guide instead, so private notes never end up in a tracked file. Add `--out guide.md` to save it somewhere.
 
 ```bash
 python study_guide.py "star schema"
@@ -76,14 +76,14 @@ Builds a guide for one topic, and refuses if the notes do not cover it.
 ```bash
 python quiz.py
 ```
-Writes a practice quiz to `docs/sample_quiz.md`.
+Writes a practice quiz to `docs/sample_quiz.md` (prints it instead with `--notes`, or saves it with `--out quiz.md`). An optional number sets the questions per section: `python quiz.py 1`.
 
 ```bash
 python -m pytest
 ```
 Runs the 312 tests. They use a scripted fake model, so they need no network or credentials, which makes this a quick way to check the install worked.
 
-The guide and quiz commands overwrite the sample files in `docs/`, so `git status` will show them as changed.
+With the sample notes, the guide and quiz commands overwrite the sample files in `docs/`, so `git status` will show them as changed. The weak-match refusal is off for `--notes` folders, because its threshold was tuned on the sample notes.
 
 ### Models and cost
 
