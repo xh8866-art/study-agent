@@ -17,13 +17,24 @@ load_dotenv()
 
 CACHE_DIR = Path(".cache")
 MAX_RETRIES = 5
+DEFAULT_MODEL = "databricks-llama-4-maverick"  # override with MODEL in .env
+
+
+def default_model() -> str:
+    return os.environ.get("MODEL") or DEFAULT_MODEL
 
 
 def _make_client() -> OpenAI:
     # Databricks Foundation Model APIs speak the OpenAI protocol.
+    missing = [k for k in ("DATABRICKS_HOST", "DATABRICKS_TOKEN") if not os.environ.get(k)]
+    if missing:
+        raise RuntimeError(
+            f"Missing {', '.join(missing)}. Copy .env.example to .env and fill in your "
+            "Databricks workspace URL and access token."
+        )
     return OpenAI(
         api_key=os.environ["DATABRICKS_TOKEN"],
-        base_url=os.environ["DATABRICKS_HOST"] + "/serving-endpoints",
+        base_url=os.environ["DATABRICKS_HOST"].rstrip("/") + "/serving-endpoints",
     )
 
 
@@ -61,7 +72,7 @@ def chat(messages: list[dict], tools: list[dict] | None = None,
     keeps any token budget deterministic even though no API call was made.
     """
     payload = {
-        "model": model or os.environ["MODEL"],
+        "model": model or default_model(),
         "messages": messages,
         "max_tokens": max_tokens,
         "temperature": temperature,

@@ -23,7 +23,8 @@ from quiz import LETTERS, QuizResult, generate_quiz
 from verify import CITATION, COVERAGE, REFUSAL, normalize, split_sentences
 
 EVALSET = Path("evalset.json")
-JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "databricks-meta-llama-3-3-70b-instruct")
+DEFAULT_JUDGE_MODEL = "databricks-meta-llama-3-3-70b-instruct"
+JUDGE_MODEL = os.environ.get("JUDGE_MODEL") or DEFAULT_JUDGE_MODEL
 JUDGE_SAMPLE = 8  # answered cases judged; keep small, judge calls are the costly part
 
 
@@ -242,7 +243,7 @@ def main(skip_judge: bool = False) -> None:
         judge = judge_sample(pairs)
 
     Path("docs").mkdir(exist_ok=True)
-    Path("docs/eval_results.md").write_text(render_report(os.environ["MODEL"], quiz, qa, rows, judge) + "\n")
+    Path("docs/eval_results.md").write_text(render_report(llm.default_model(), quiz, qa, rows, judge) + "\n")
     Path("docs/eval_cases.json").write_text(json.dumps(rows, indent=2) + "\n")
     print(f"\nQA: {qa['passed']}/{qa['total']} passed. Wrote docs/eval_results.md and docs/eval_cases.json")
 
