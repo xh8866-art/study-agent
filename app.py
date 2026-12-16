@@ -50,7 +50,7 @@ STYLE = """
 .block-container { max-width: 860px; padding-top: 3rem; padding-bottom: 4rem; }
 .stApp { line-height: 1.65; }
 h1, h2, h3, h4 { letter-spacing: -.015em; }
-[data-testid="stDeployButton"], .stAppDeployButton, [data-testid="stToolbar"], #MainMenu, footer { display: none !important; }
+[data-testid="stDeployButton"], .stAppDeployButton, [data-testid="stToolbarActions"], [data-testid="stMainMenu"], #MainMenu, footer { display: none !important; }   /* not stToolbar: it holds the button that reopens the sidebar */
 
 /* header: name, one line, hairline */
 .app-header { display: flex; align-items: baseline; gap: .9rem; flex-wrap: wrap;
