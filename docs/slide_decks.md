@@ -6,7 +6,7 @@ Offline, no model calls, on **synthetic** 150-slide decks (`python scale_check.p
 
 - File size 1.43 MB; loaded, chunked and indexed in 0.1 s.
 - Slides used: 96 of 150 (average 40 words each).
-- Not used, and reported in the app: 16 x hidden slide; 30 x no text, probably an image (OCR is not supported); 8 x under 10 words of text.
+- Not used, and reported in the app: 16 x hidden slide; 30 x no text, probably an image (OCR is not supported); 8 x under 4 words of text.
 
 ## 2. Study units and model calls
 
@@ -32,7 +32,7 @@ Questions where the right slide was not in the top 3: "what does covering do in 
 
 ## 4. A picture-heavy deck and the 50 MB limit
 
-- A 150-slide deck with a photo on most slides: **43 MB**. Through the same path as an upload (type, size and readability checks, then indexing) it took 0.3 s and was accepted.
+- A 150-slide deck with a photo on most slides: **43 MB**. Through the same path as an upload (type, size and readability checks, then indexing) it took 0.4 s and was accepted.
 - A file over the limit is refused with: "huge.pptx: over 50 MB".
 - Pictures are never read, so a diagram's content is not searchable (no OCR).
 

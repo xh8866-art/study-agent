@@ -193,10 +193,11 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 2017,
-    "answer": "Columnar formats are fast for analytic queries because they store data by column instead of by row, allowing a query to read only the required columns, and similar values stored together compress well [week3_data_modeling.md > Columnar storage].",
+    "tokens": 2035,
+    "answer": "Columnar formats are fast for analytic queries because they store data by column instead of by row, allowing a query to read only the required columns, and similar values stored together compress well [week3_data_modeling.md > Columnar storage]. This is why it's also recommended to avoid SELECT * on columnar tables and instead select only the columns needed [week5_sql_performance_slides.pdf > page 6].",
     "cited": [
-      "week3_data_modeling.md > Columnar storage"
+      "week3_data_modeling.md > Columnar storage",
+      "week5_sql_performance_slides.pdf > page 6"
     ],
     "refused": false,
     "coverage_note": false,
@@ -327,18 +328,19 @@
     "type": "partial",
     "question": "Explain Spark shuffles and how Adaptive Query Execution optimizes them.",
     "status": "answered",
-    "passed": true,
-    "reason": "",
-    "tokens": 3469,
-    "answer": "Spark shuffles occur during wide transformations, such as `groupBy`, `join`, or `distinct`, when data is redistributed across the network [week1_spark_basics.md > Narrow vs wide transformations]. By default, a shuffle produces 200 partitions (`spark.sql.shuffle.partitions`) [week1_spark_basics.md > Partitions]. The notes do not cover Adaptive Query Execution or its optimization of Spark shuffles.",
+    "passed": false,
+    "reason": "did not say which part the notes do not cover",
+    "tokens": 1993,
+    "answer": "Spark shuffles occur during wide transformations, such as `groupBy`, `join`, or `distinct`, when data is redistributed across the network [week1_spark_basics.md > Narrow vs wide transformations]. By default, a shuffle produces 200 partitions (`spark.sql.shuffle.partitions`), but too few or too many partitions can underuse the cluster or create high overhead, respectively [week1_spark_basics.md > Partitions]. Adaptive Query Execution (AQE) is not directly mentioned in the passages, but the query flow is described as Parse \u2192 Optimize \u2192 Execute, suggesting that optimization occurs before execution [week5_sql_performance_slides.pdf > page 5].",
     "cited": [
       "week1_spark_basics.md > Narrow vs wide transformations",
-      "week1_spark_basics.md > Partitions"
+      "week1_spark_basics.md > Partitions",
+      "week5_sql_performance_slides.pdf > page 5"
     ],
     "refused": false,
-    "coverage_note": true,
+    "coverage_note": false,
     "searches": 1,
-    "revisions": 1
+    "revisions": 0
   },
   {
     "id": "o01",

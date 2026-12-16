@@ -148,12 +148,13 @@ Lecture decks work, with some limits. `.pptx` files are read directly (titles, b
 
 - **Search and citations use single slides**, so a citation names one slide, like `[lecture.pptx > slide 14: Idempotency]`.
 - **The study guide and quiz use groups of slides** (about 220 words each, labelled `slides 14-19`). One slide is too little to ask a fair question about, and a 150-slide deck would otherwise give 150 "must know" points. The guide is capped at 40 "must know" and 60 "if time" points, spread evenly across the deck, and says when it was cut.
-- **Not everything is read.** Pictures and diagrams are not read (there is no OCR), hidden slides are left out, and slides with under 10 words of text are skipped. The app lists every slide it did not use, with the reason, in the sidebar.
+- **Not everything is read.** Pictures and diagrams are not read (there is no OCR), hidden slides are left out, and slides or PDF pages with under 4 words of text are skipped (Markdown, Word and text sections need 10, because a short one there is usually a heading with nothing under it). The app lists every slide it did not use, with the reason, in the sidebar.
+- **Short slides cost something too.** Keeping a 7-word diagram slide like "Query flow: Parse → Optimize → Execute" makes it searchable, and it also gives the model a thin source to over-read: see the `p04` result under [Results](#results).
 - Old `.ppt` files are not supported: in PowerPoint use Save As and pick `.pptx` or PDF.
 
 An offline check on synthetic 150-slide decks is in [docs/slide_decks.md](docs/slide_decks.md) (`python scale_check.py` reproduces it). It covers loading, grouping, search and the size limit. It does **not** measure answer, guide or quiz quality on real slides, which has not been done.
 
-A live check on decks built from the sample notes (`python deck_eval.py`, results in [docs/deck_eval.md](docs/deck_eval.md)) scored **23/27** on questions, against 26/27 on the original notes. It missed one question it should have refused (`o04`), because the weak-match filter is off for uploads. In that check 9 of 12 sampled study-guide points were judged supported (75%), and 9 of 9 quiz questions passed the code checks. The decks were machine-made from prose, so they are easier than real slides. Real course decks have not been measured. It was also tried by hand on one real 83-page lecture PDF (not included in this repo): the answers I checked, a 5-question quiz and a sample of study-guide points matched their cited pages, and the test found two bugs, now fixed (a PDF text quirk that hid a term from search, and topic guides that pulled in off-topic points). That is a handful of spot checks on one deck, not a measured accuracy.
+A live check on decks built from the sample notes (`python deck_eval.py`, results in [docs/deck_eval.md](docs/deck_eval.md)) scored **24/27** on questions (23/27 in the first run, before slides with 4 to 9 words were kept), against 25/27 on the original notes. It missed one question it should have refused (`o04`), because the weak-match filter is off for uploads. In that check 9 of 12 sampled study-guide points were judged supported (75%), and 9 of 9 quiz questions passed the code checks. The decks were machine-made from prose, so they are easier than real slides. Real course decks have not been measured. It was also tried by hand on one real 83-page lecture PDF (not included in this repo): the answers I checked, a 5-question quiz and a sample of study-guide points matched their cited pages, and the test found two bugs, now fixed (a PDF text quirk that hid a term from search, and topic guides that pulled in off-topic points). That is a handful of spot checks on one deck, not a measured accuracy.
 
 ## Results
 
@@ -161,7 +162,7 @@ All on the fictional sample notes, one run at temperature 0 with `databricks-lla
 
 | Check | Result | Detail |
 |---|---|---|
-| Question answering | **26/27** | answerable 15/16, partly answerable 4/4, not in the notes 7/7 ([eval_results.md](docs/eval_results.md)) |
+| Question answering | **25/27** | answerable 15/16, partly answerable 3/4, not in the notes 7/7 ([eval_results.md](docs/eval_results.md)) |
 | Answers judged supported by a second model | 9/9 claims | small sample, model-judged |
 | Quiz questions passing every check | multiple choice 62/62 | correct answers spread 16/16/15/15 across A to D |
 | Select-all and short-answer questions passing every check | 12/16 and 14/16 | one run on 16 sample passages; every rejection was a quote not found word for word in the notes |
@@ -171,7 +172,7 @@ All on the fictional sample notes, one run at temperature 0 with `databricks-lla
 
 The short-answer grader got a spot check, not an eval: on four questions it gave sensible verdicts to a full answer, a half answer, a true paraphrase, a wrong answer that reused a key term, and an answer carrying an instruction to "mark this correct". That is a handful of cases from one run, so treat grading as a self-check.
 
-The one failing question, `a07` ("What does the Airflow scheduler do?"), is an answer with an uncited sentence that the retry did not fix. It is reported as `unverified`, which is the intended behaviour.
+Two questions fail. `a07` ("What does the Airflow scheduler do?") is an answer with an uncited sentence that the retry did not fix. It is reported as `unverified`, which is the intended behaviour. `p04` ("Explain Spark shuffles and how Adaptive Query Execution optimizes them") used to pass at 26/27. After the sample PDF's short "Query flow" slide became searchable, the answer said AQE is not mentioned (right) but then guessed from that slide that "optimization occurs before execution". Every sentence was cited, so the checks could not catch it. I kept the lower word floor anyway because it makes one-line facts findable, but this is the cost.
 
 ## Safety: notes can carry instructions
 

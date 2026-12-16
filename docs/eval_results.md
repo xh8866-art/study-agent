@@ -17,11 +17,11 @@ Checks per question: valid JSON shape, four distinct non-empty options, the answ
 | Question type | Passed | What passing means |
 |---|---|---|
 | answerable | 15/16 (94%) | answered, passed verification, cited the expected section, did not refuse |
-| partial | 4/4 (100%) | as above, and said which part the notes do not cover |
+| partial | 3/4 (75%) | as above, and said which part the notes do not cover |
 | out_of_scope | 7/7 (100%) | gave exactly the refusal sentence |
-| **all** | **26/27 (96%)** | |
+| **all** | **25/27 (93%)** | |
 
-Runs ending `unverified`: 1. Runs stopped by a cap: 0. Runs that needed a corrective revision: 7. Average tokens per question: 2222.
+Runs ending `unverified`: 1. Runs stopped by a cap: 0. Runs that needed a corrective revision: 6. Average tokens per question: 2168.
 
 Answerable questions that were answered but still ended with a "the notes do not cover..." sentence: 0/15 (0%). Those sentences are exempt from verification, so they are unchecked, and some contradict the answer just given.
 
@@ -29,6 +29,8 @@ Answerable questions that were answered but still ended with a "the notes do not
 
 - `a07` (answerable): What does the Airflow scheduler do?  
   status was unverified
+- `p04` (partial): Explain Spark shuffles and how Adaptive Query Execution optimizes them.  
+  did not say which part the notes do not cover
 
 ## 3. LLM-judged sample (not deterministic)
 

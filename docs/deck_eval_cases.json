@@ -3,18 +3,18 @@
     "id": "a01",
     "type": "answerable",
     "question": "What is the difference between a transformation and an action in Spark?",
-    "status": "unverified",
-    "passed": false,
-    "reason": "status was unverified",
-    "tokens": 3537,
-    "answer": "Spark does not run a transformation when you write it. It records the transformation in a plan, and nothing executes until you call an **action** [week1_spark_basics.pptx > slide 3: Lazy evaluation]. **Transformations** build the plan: `select`, `filter`, `withColumn`, `groupBy`, `join` [week1_spark_basics.pptx > slide 3: Lazy evaluation]. **Actions** trigger execution: `count`, `collect`, `show`, `write` [week1_spark_basics.pptx > slide 3: Lazy evaluation]. The notes do not cover the detailed differences or implications of this distinction beyond the execution trigger.",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 2049,
+    "answer": "Transformations in Spark build a plan, such as `select`, `filter`, `withColumn`, `groupBy`, and `join`, but do not execute until an action is called [week1_spark_basics.pptx > slide 3: Lazy evaluation]. Actions trigger execution, examples include `count`, `collect`, `show`, and `write` [week1_spark_basics.pptx > slide 3: Lazy evaluation].",
     "cited": [
       "week1_spark_basics.md > Lazy evaluation"
     ],
     "refused": false,
-    "coverage_note": true,
+    "coverage_note": false,
     "searches": 1,
-    "revisions": 1
+    "revisions": 0
   },
   {
     "id": "a02",
@@ -195,7 +195,7 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 2054,
+    "tokens": 2021,
     "answer": "Columnar formats are fast for analytic queries because they store data by column instead of by row, allowing a query to read only the required columns, and similar values stored together compress well [week3_data_modeling.pptx > slide 7: Columnar storage].",
     "cited": [
       "week3_data_modeling.md > Columnar storage"
@@ -229,7 +229,7 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 2087,
+    "tokens": 2075,
     "answer": "Quarantining bad rows is better than failing the run when dealing with high-volume feeds where a few bad records are expected, as it allows good rows to continue processing while sending bad rows to a separate table for review [week4_data_quality.pptx > slide 5: Fail loudly or quarantine].",
     "cited": [
       "week4_data_quality.docx > Fail loudly or quarantine"
@@ -331,11 +331,13 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 3578,
-    "answer": "Spark shuffles occur during wide transformations, such as `groupBy`, `join`, or `distinct`, where data is redistributed across the network [week1_spark_basics.pptx > slide 4: Narrow vs wide transformations]. By default, a shuffle produces 200 partitions (`spark.sql.shuffle.partitions`) [week1_spark_basics.pptx > slide 5: Partitions]. The notes do not cover Adaptive Query Execution or its optimization of Spark shuffles.",
+    "tokens": 3712,
+    "answer": "Spark shuffles occur during wide transformations, such as `groupBy`, `join`, or `distinct`, where data is redistributed across the network [week1_spark_basics.pptx > slide 4: Narrow vs wide transformations]. By default, a shuffle produces 200 partitions (`spark.sql.shuffle.partitions`) [week1_spark_basics.pptx > slide 5: Partitions]. The query flow involves optimization as part of the process: Parse \u2192 Optimize \u2192 Execute [week5_sql_performance_slides.pdf > page 5]. The optimization is performed by Catalyst, Spark's optimizer, which can reorder and combine steps [week1_spark_basics.pptx > slide 3: Lazy evaluation]. The notes do not cover how Adaptive Query Execution optimizes Spark shuffles.",
     "cited": [
       "week1_spark_basics.md > Narrow vs wide transformations",
-      "week1_spark_basics.md > Partitions"
+      "week1_spark_basics.md > Partitions",
+      "week5_sql_performance_slides.pdf > page 5",
+      "week1_spark_basics.md > Lazy evaluation"
     ],
     "refused": false,
     "coverage_note": true,
