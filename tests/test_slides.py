@@ -183,7 +183,7 @@ def test_the_app_shows_what_was_not_used_and_builds_the_guide_from_units(monkeyp
     assert "13 slide(s) or section(s) not used" in expander.label
     shown = " ".join(str(e.value) for e in expander if hasattr(e, "value"))
     assert "lecture.pptx: 12 not used (no text, probably an image" in shown and "Pictures and diagrams are not read" in shown
-    at.tabs[1].button(key="guide_go").click().run()
+    at.button(key="guide_go").click().run()
     assert not at.exception, at.exception
     assert len(calls) == len(mixed_deck.units) and len(calls) < 15       # not one call per slide (30)
 

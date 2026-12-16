@@ -69,9 +69,13 @@ def content_fake(messages, tools=None, model=None, max_tokens=0, temperature=0.0
 
 def test_the_app_loads_with_sample_notes_and_three_tabs():
     at = new_app()
-    assert any("Study agent" in m.value and "hero-title" in m.value for m in at.markdown)
-    assert [t.label for t in at.tabs] == ["Ask", "Study guide", "Quiz"]
-    assert "5 file(s)" in at.sidebar.caption[0].value
+    assert any("Study agent" in m.value and "app-title" in m.value for m in at.markdown)
+    assert at.segmented_control(key="view").options == ["Ask", "Study guide", "Quiz"]
+    assert at.segmented_control(key="view").value == "Ask"
+    assert re.fullmatch(r"5 file\(s\), \d+ sections", at.sidebar.caption[0].value)
+    listed = [c.value for c in at.sidebar.caption[1:6]]
+    assert len(listed) == 5 and all(":material/description:" in c for c in listed)
+    assert any("week2\\_airflow\\_orchestration.md" in c for c in listed)
 
 
 def test_a_question_gets_a_cited_answer(monkeypatch):
@@ -80,7 +84,8 @@ def test_a_question_gets_a_cited_answer(monkeypatch):
     at = new_app()
     at.chat_input[0].set_value("What is idempotency?").run()
     assert not at.exception
-    assert any(CITE in m.value for m in at.markdown)
+    assert any(":gray-badge[1]" in m.value for m in at.markdown)         # numbered marker in the text
+    assert not any(CITE in m.value for m in at.markdown)                 # no raw inline citation on screen
     assert len(at.session_state["history"]) == 1
     assert at.session_state["history"][0]["result"].status == "answered"
 
@@ -131,7 +136,7 @@ def test_own_notes_mode_waits_for_an_upload():
     assert not at.exception
     assert any("Upload your notes" in i.value for i in at.info)
     assert any("AI policy" in w.value for w in at.sidebar.warning)
-    assert len(at.tabs) == 0   # stopped before the tabs
+    assert len(at.segmented_control) == 0   # stopped before the views
 
 
 def test_the_weak_match_gate_defaults_on_for_sample_notes_and_off_for_uploads():
@@ -147,7 +152,7 @@ def test_the_weak_match_gate_defaults_on_for_sample_notes_and_off_for_uploads():
 def test_study_guide_tab_builds_a_cited_guide(monkeypatch):
     install(monkeypatch, content_fake)
     at = new_app()
-    at.tabs[1].button(key="guide_go").click().run()
+    at.button(key="guide_go").click().run()
     assert not at.exception, at.exception
     text, metrics = at.session_state["guide"]
     assert "## Must know" in text and metrics["passed"] > 5
@@ -157,16 +162,16 @@ def test_study_guide_tab_builds_a_cited_guide(monkeypatch):
 def test_study_guide_for_an_unmatched_topic_says_so(monkeypatch):
     install(monkeypatch, content_fake)
     at = new_app()
-    at.tabs[1].text_input(key="guide_topic").set_value("kubernetes autoscaling")
-    at.tabs[1].button(key="guide_go").click().run()
+    at.text_input(key="guide_topic").set_value("kubernetes autoscaling")
+    at.button(key="guide_go").click().run()
     assert "No section of your notes matches" in at.session_state["guide"][0]
 
 
 def test_quiz_is_taken_and_scored(monkeypatch):
     install(monkeypatch, content_fake)
     at = new_app()
-    at.tabs[2].slider(key="quiz_n").set_value(3)
-    at.tabs[2].button(key="quiz_go").click().run()
+    at.slider(key="quiz_n").set_value(3)
+    at.button(key="quiz_go").click().run()
     assert not at.exception, at.exception
     state = at.session_state["quiz"]
     assert len(state["items"]) == 3
@@ -183,9 +188,9 @@ def test_quiz_is_taken_and_scored(monkeypatch):
 # --- question types, grading and look ---------------------------------------------------------
 
 def make_quiz(at, kind_label, n=3):
-    at.tabs[2].slider(key="quiz_n").set_value(n)
-    at.tabs[2].radio(key="quiz_kind").set_value(kind_label)
-    at.tabs[2].button(key="quiz_go").click().run()
+    at.slider(key="quiz_n").set_value(n)
+    at.radio(key="quiz_kind").set_value(kind_label)
+    at.button(key="quiz_go").click().run()
     assert not at.exception, at.exception
     return at.session_state["quiz"]
 
@@ -193,10 +198,10 @@ def make_quiz(at, kind_label, n=3):
 def test_the_quiz_offers_every_question_type_and_explains_the_topic_box(monkeypatch):
     install(monkeypatch, content_fake)
     at = new_app()
-    assert at.tabs[2].radio(key="quiz_kind").options == [
+    assert at.radio(key="quiz_kind").options == [
         "Multiple choice (one answer)", "Select all that apply", "Short answer", "Mixed"]
-    assert "not an instruction" in at.tabs[2].text_input(key="quiz_topic").help
-    assert at.tabs[2].text_input(key="quiz_topic").label == "Topic filter (optional)"
+    assert "not an instruction" in at.text_input(key="quiz_topic").help
+    assert at.text_input(key="quiz_topic").label == "Topic filter (optional)"
 
 
 def test_select_all_is_right_only_when_exactly_the_right_boxes_are_ticked(monkeypatch):
@@ -274,26 +279,52 @@ def test_a_mixed_quiz_has_all_three_kinds_and_scores_each_part(monkeypatch):
     assert any("Score:" in s.value for s in at.success) and any("Short answers" in i.value for i in at.info)
 
 
-def test_citations_in_an_answer_also_appear_as_source_chips(monkeypatch):
+def test_citations_become_numbered_markers_with_each_source_listed_once(monkeypatch):
+    two = f"A task is idempotent if running it twice gives the same result. {CITE} Retries and backfills re-run tasks. {CITE}"
+    install(monkeypatch, FakeModel([call("idempotency"), say(two)]).chat)
+    at = new_app()
+    at.chat_input[0].set_value("What is idempotency?").run()
+    assert not at.exception, at.exception
+    text = next(m.value for m in at.markdown if ":gray-badge[1]" in m.value and "idempotent" in m.value)
+    assert text.count(":gray-badge[1]") == 2 and ":gray-badge[2]" not in text and "week2" not in text
+    sources = [m.value for m in at.markdown if m.value.startswith(":gray-badge[1] :material/description:")]
+    assert sources == [":gray-badge[1] :material/description: **week2\\_airflow\\_orchestration.md** \u203a Idempotency"]
+
+
+def test_a_verified_answer_gets_a_green_badge_a_refusal_an_orange_one(monkeypatch):
     install(monkeypatch, FakeModel([call("idempotency"), say(f"A task is idempotent if running it twice gives the same result. {CITE}")]).chat)
     at = new_app()
     at.chat_input[0].set_value("What is idempotency?").run()
-    assert any(m.value.startswith(":blue-badge[:material/description: week2\\_airflow\\_orchestration.md > Idempotency]")
-               for m in at.markdown)
+    assert any(":green-badge[:material/verified: Citations verified]" in m.value for m in at.markdown)
+    install(monkeypatch, FakeModel([call("idempotency"), say("I can't find this in your notes.")]).chat)
+    at = new_app()
+    at.chat_input[0].set_value("What is idempotency?").run()
+    assert any(":orange-badge[:material/search_off: Not in your notes]" in m.value for m in at.markdown)
+    assert not any("Citations verified" in m.value for m in at.markdown)
+
+
+def test_an_unverified_answer_is_badged_and_keeps_its_raw_text(monkeypatch):
+    uncited = say("Idempotent tasks are great.")
+    install(monkeypatch, FakeModel([call("idempotency"), uncited, uncited]).chat)
+    at = new_app()
+    at.chat_input[0].set_value("What is idempotency?").run()
+    assert any(":orange-badge[:material/warning: Not verified]" in m.value for m in at.markdown)
+    assert not any("Citations verified" in m.value for m in at.markdown)
+    assert any(m.value == "Idempotent tasks are great." for m in at.markdown)
 
 
 def test_example_questions_are_offered_on_an_empty_chat_and_can_be_clicked(monkeypatch):
     install(monkeypatch, FakeModel([call("idempotency"), say(f"A task is idempotent if running it twice gives the same result. {CITE}")]).chat)
     at = new_app()
-    assert [b.key for b in at.tabs[0].button] == ["example0", "example1", "example2"]
-    at.tabs[0].button(key="example0").click().run()
+    assert [b.key for b in at.button if b.key.startswith("example")] == ["example0", "example1", "example2"]
+    at.button(key="example0").click().run()
     assert not at.exception and len(at.session_state["history"]) == 1
-    assert not [b for b in at.tabs[0].button]               # the examples go away once there is a chat
+    assert not [b for b in at.button if b.key.startswith("example")]     # the examples go away once there is a chat
 
 
 def test_the_study_guide_is_shown_in_tiers_with_counts(monkeypatch):
     install(monkeypatch, content_fake)
     at = new_app()
-    at.tabs[1].button(key="guide_go").click().run()
+    at.button(key="guide_go").click().run()
     assert not at.exception, at.exception
-    assert [m.label for m in at.tabs[1].metric] == ["Must know", "If time", "Passed the checks"]
+    assert [m.label for m in at.metric] == ["Must know", "If time", "Passed the checks"]

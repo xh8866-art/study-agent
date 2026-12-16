@@ -7,6 +7,7 @@ tools: agent.run, study_guide.generate_guide, quiz.generate_quiz.
 """
 import os
 import re
+from collections import Counter
 
 import streamlit as st
 
@@ -14,6 +15,7 @@ import agent
 import llm
 import quiz
 import study_guide
+from display import badge_text, number_citations
 from tools import MIN_SCORE
 from verify import CITATION, REFUSAL
 from workspace import (MAX_FILE_BYTES, MAX_FILES, MB, build_workspace, not_used_lines,
@@ -32,38 +34,50 @@ UPLOAD_NOTICE = ("Files you upload are processed in this app's temporary storage
                  "its models. Do not upload graded work or anything private unless your course's AI policy allows it.")
 
 
+VIEWS = ["Ask", "Study guide", "Quiz"]
+VIEW_KEYS = {"Ask": "view-ask", "Study guide": "view-guide", "Quiz": "view-quiz"}
+
+# Colours, fonts and radii live in .streamlit/config.toml (light and dark). This is the one block of
+# CSS for what the theme cannot express. It uses translucent greys and no hard-coded colours, so it
+# follows whichever theme is active.
 STYLE = """
 <style>
-.block-container { max-width: 1080px; padding-top: 3.4rem; }
+.block-container { max-width: 960px; padding-top: 2rem; padding-bottom: 6rem; }
 [data-testid="stDeployButton"], .stAppDeployButton, [data-testid="stToolbar"], #MainMenu, footer { display: none !important; }
-.hero { background: linear-gradient(120deg, #4338CA 0%, #6D28D9 55%, #9333EA 100%); color: #fff;
-        border-radius: 20px; padding: 1.7rem 2.1rem 1.5rem; margin: 0 0 1.4rem;
-        box-shadow: 0 10px 30px rgba(79, 70, 229, .22); }
-.hero-title { font-size: 2.15rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; margin: 0; }
-.hero-sub { font-size: 1.04rem; opacity: .93; margin: .5rem 0 1rem; max-width: 46rem; }
-.pill { display: inline-block; background: rgba(255,255,255,.17); border: 1px solid rgba(255,255,255,.25);
-        border-radius: 999px; padding: .22rem .8rem; font-size: .84rem; margin: 0 .45rem .3rem 0; }
-.brand { font-weight: 800; font-size: 1.15rem; letter-spacing: -.01em; margin: .1rem 0 .2rem; }
-.brand-sub { color: #6B7280; font-size: .85rem; margin-bottom: .6rem; }
-[data-baseweb="tab"] { padding: .7rem 1.3rem !important; }
-[data-baseweb="tab"] p { font-size: 1.05rem !important; font-weight: 600 !important; }
-[data-testid="stTabs"] button p { font-size: 1.08rem !important; font-weight: 600 !important; }
-[class*="st-key-example"] button { min-height: 3.8rem; }
+
+/* quiet header: name and one line, over a hairline */
+.app-header { display: flex; align-items: baseline; gap: .8rem; flex-wrap: wrap;
+              padding-bottom: .8rem; margin-bottom: .9rem; border-bottom: 1px solid rgba(128,128,128,.25); }
+.app-title { font-size: 1.3rem; font-weight: 700; letter-spacing: -.01em; }
+.app-sub { opacity: .62; font-size: .92rem; }
+
+/* the view switcher reads as tabs, not as a button group */
+[data-testid="stSegmentedControl"] { margin-bottom: .4rem; }
+[data-testid="stSegmentedControl"] button { padding: .35rem 1.1rem; font-weight: 600; }
+
+/* cards, metrics, quotes */
+[data-testid="stMetric"] { background: rgba(128,128,128,.09); border-radius: .75rem; padding: .7rem 1rem; }
+[data-testid="stMetricLabel"] { opacity: .7; }
+blockquote { border-left: 3px solid rgba(128,128,128,.5) !important; opacity: .85; }
+[class*="st-key-example"] button { min-height: 3.6rem; }
 [class*="st-key-example"] button p { white-space: normal; }
-[data-testid="stVerticalBlockBorderWrapper"] { border-radius: 14px; }
-[data-testid="stMetric"] { background: #F6F7FB; border-radius: 14px; padding: .8rem 1rem; }
-[data-testid="stMetricLabel"] { color: #6B7280; }
-[data-testid="stChatMessage"] { border-radius: 14px; }
-blockquote { border-left: 3px solid #A5B4FC !important; color: #374151; }
-.stButton > button, .stDownloadButton > button { border-radius: 10px; font-weight: 600; }
-.foot { color: #9CA3AF; font-size: .82rem; text-align: center; margin: 2.4rem 0 .5rem; }
+.stButton > button, .stDownloadButton > button { font-weight: 600; }
+
+/* answer furniture */
+.sources-label { font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; opacity: .55; margin: .9rem 0 .2rem; }
+.foot { opacity: .5; font-size: .8rem; text-align: center; margin: 2rem 0 .5rem; }
 </style>
 """
 
 
-def badge_text(text: str) -> str:
-    """Escape the characters markdown would otherwise read inside a badge."""
-    return re.sub(r"([\\_*`\[\]])", r"\\\1", text)
+def show_sources(sources: list[str]) -> None:
+    """Each source once, numbered to match the markers."""
+    if not sources:
+        return
+    st.markdown('<div class="sources-label">Sources</div>', unsafe_allow_html=True)
+    for i, cite in enumerate(sources, 1):
+        file, _, section = cite.partition(" > ")
+        st.markdown(f":gray-badge[{i}] :material/description: **{badge_text(file)}** \u203a {badge_text(section)}")
 
 
 def source_badges(text: str) -> None:
@@ -73,14 +87,9 @@ def source_badges(text: str) -> None:
         st.markdown("  ".join(f":blue-badge[:material/description: {badge_text(c)}]" for c in cites))
 
 
-def hero() -> None:
-    st.markdown(
-        '<div class="hero"><div class="hero-title">Study agent</div>'
-        '<div class="hero-sub">Ask questions about your own lecture notes and get answers cited to the source. '
-        f'If the notes do not say, it says so: &ldquo;{REFUSAL}&rdquo;</div>'
-        '<span class="pill">Cited answers</span><span class="pill">Tiered study guide</span>'
-        '<span class="pill">Practice quizzes</span><span class="pill">Checked by code, not just a model</span></div>',
-        unsafe_allow_html=True)
+def header() -> None:
+    st.markdown('<div class="app-header"><span class="app-title">\U0001F4DA Study agent</span>'
+                '<span class="app-sub">Answers cited to your own notes</span></div>', unsafe_allow_html=True)
 
 
 @st.cache_resource(show_spinner="Indexing the sample notes...")
@@ -117,7 +126,10 @@ def sidebar():
     if not ws.chunks:
         st.error("No readable notes found.")
         st.stop()
-    st.sidebar.caption(f"{len(ws.sources)} file(s), {len(ws.chunks)} sections: " + ", ".join(ws.sources))
+    sections_per_file = Counter(c.source for c in ws.chunks)
+    st.sidebar.caption(f"{len(ws.sources)} file(s), {len(ws.chunks)} sections")
+    for name in ws.sources:
+        st.sidebar.caption(f":material/description: {badge_text(name)} \u00b7 {sections_per_file[name]}")
     if ws.not_used:
         with st.sidebar.expander(f"{len(ws.not_used)} slide(s) or section(s) not used"):
             st.caption("These could not be searched or cited. Pictures and diagrams are not read (no OCR).")
@@ -145,19 +157,27 @@ def sidebar():
 # --- Ask -----------------------------------------------------------------------------
 
 def show_answer(res) -> None:
+    text = (res.answer or "").strip()
+    sources: list[str] = []
     if res.status == "blocked":
+        st.markdown(":red-badge[:material/block: Withheld]")
         st.error("The safety check withheld this answer because it looked like it carried an injected payload.")
     elif res.status == "unverified":
+        st.markdown(":orange-badge[:material/warning: Not verified]")
         st.warning("I could not verify this answer against your notes, so treat it with care.")
         st.markdown(res.answer or "")
     elif res.status in ("step_limit", "token_limit"):
+        st.markdown(":orange-badge[:material/pause_circle: Stopped early]")
         st.warning("I stopped before finishing (step or token limit). Try a more specific question.")
-    elif (res.answer or "").strip() == REFUSAL:
+    elif text == REFUSAL:
+        st.markdown(":orange-badge[:material/search_off: Not in your notes]")
         st.info(res.answer)
     else:
-        st.markdown(res.answer or "")
-        source_badges(res.answer)
-        st.caption(":material/verified: Every sentence is cited and each citation was checked against your notes.")
+        shown, sources = number_citations(res.answer or "")
+        st.markdown(shown)
+        st.markdown(":green-badge[:material/verified: Citations verified] "
+                    ":gray[Every sentence is cited, and each citation matches your notes.]")
+        show_sources(sources)
     for q in res.quarantined:
         st.caption(f"Withheld a passage as suspicious: {q['citation']} ({', '.join(q['reasons'])})")
     with st.expander("How this was answered"):
@@ -175,9 +195,9 @@ def show_answer(res) -> None:
             st.text(chunk["text"])
 
 
-def ask_tab(ws, model, missing, min_score) -> None:
+def ask_tab(ws, model, missing, min_score, question: str | None) -> None:
+    """`question` comes from the chat box, which main() places at page level so it stays pinned to the bottom."""
     history = st.session_state.setdefault("history", [])
-    question = st.chat_input("Ask about your notes", disabled=bool(missing))   # stays at the top of the tab
     intro = st.empty()
     if not history:
         with intro.container():
@@ -188,7 +208,7 @@ def ask_tab(ws, model, missing, min_score) -> None:
                     if col.button(example, key=f"example{i}", disabled=bool(missing), use_container_width=True):
                         question = example
             else:
-                st.caption("Ask a question in the box below. Answers cite the file and the slide or section they came from.")
+                st.caption("Ask a question in the box at the bottom. Answers cite the file and the slide or section they came from.")
     for item in history:
         with st.chat_message("user"):
             st.write(item["question"])
@@ -239,14 +259,15 @@ def guide_tab(ws, model, missing) -> None:
                                      study_guide.guide_metrics(result))
     if "guide" in st.session_state:
         text, m = st.session_state["guide"]
-        head, tiers = split_guide(text)
+        shown, sources = number_citations(text)     # numbered for the screen; the download keeps full citations
+        head, tiers = split_guide(shown)
         title = head.splitlines()[0].lstrip("# ").strip()
         left, right = st.columns([4, 1], vertical_alignment="center")
         left.subheader(title)
         right.download_button("Download", text, file_name="study_guide.md", icon=":material/download:",
                               use_container_width=True)
         if not tiers:
-            st.markdown(text.split("\n", 2)[-1])
+            st.markdown(shown.split("\n", 2)[-1])
         else:
             c1, c2, c3 = st.columns(3)
             c1.metric("Must know", m["must"])
@@ -256,6 +277,9 @@ def guide_tab(ws, model, missing) -> None:
                 with st.container(border=True):
                     st.markdown(f"#### {':material/priority_high:' if heading == 'Must know' else ':material/schedule:'} {heading}")
                     st.markdown(body)
+            if sources:
+                with st.expander(f"Sources ({len(sources)})"):
+                    show_sources(sources)
         st.caption(f"{m['passed']} of {m['attempted']} generated points passed the checks; "
                    f"{m['skipped']} section(s) skipped as suspicious.")
 
@@ -401,18 +425,26 @@ def quiz_tab(ws, model, missing) -> None:
 
 
 def main() -> None:
-    st.set_page_config(page_title="Study agent", page_icon="📚", layout="wide")
+    st.set_page_config(page_title="Study agent", page_icon="\U0001F4DA", layout="wide")
     st.markdown(STYLE, unsafe_allow_html=True)
-    st.sidebar.markdown('<div class="brand">📚 Study agent</div>'
-                        '<div class="brand-sub">Cited answers from your own notes</div>', unsafe_allow_html=True)
-    hero()
+    header()
     ws, model, missing, min_score = sidebar()
-    ask, guide, quiz_ = st.tabs(["Ask", "Study guide", "Quiz"])
-    with ask:
-        ask_tab(ws, model, missing, min_score)
-    with guide:
+    # Switcher that reads as tabs. Every view is rendered on every run and the inactive ones are hidden
+    # with CSS, as st.tabs does, so a half-finished quiz or a built guide survives a switch.
+    picked = st.segmented_control("View", VIEWS, default="Ask", key="view", label_visibility="collapsed")
+    view = picked or st.session_state.get("last_view", "Ask")   # clicking the active option clears it: keep the view
+    st.session_state["last_view"] = view
+    hidden = [f".st-key-{VIEW_KEYS[v]} {{ display: none; }}" for v in VIEWS if v != view]
+    if view != "Ask":
+        hidden.append('[data-testid="stBottom"] { display: none; }')   # the chat box belongs to Ask
+    st.markdown(f"<style>{' '.join(hidden)}</style>", unsafe_allow_html=True)
+    # Page level, not inside a view, so Streamlit pins it to the bottom of the window.
+    question = st.chat_input("Ask about your notes", disabled=bool(missing))
+    with st.container(key=VIEW_KEYS["Ask"]):
+        ask_tab(ws, model, missing, min_score, question)
+    with st.container(key=VIEW_KEYS["Study guide"]):
         guide_tab(ws, model, missing)
-    with quiz_:
+    with st.container(key=VIEW_KEYS["Quiz"]):
         quiz_tab(ws, model, missing)
     st.markdown('<div class="foot">Answers are checked by code against your notes. The model can still be wrong: '
                 'check the cited source before you rely on it.</div>', unsafe_allow_html=True)
