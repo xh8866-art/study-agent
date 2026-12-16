@@ -42,7 +42,7 @@ VIEW_KEYS = {"Ask": "view-ask", "Study guide": "view-guide", "Quiz": "view-quiz"
 # follows whichever theme is active.
 STYLE = """
 <style>
-.block-container { max-width: 960px; padding-top: 2rem; padding-bottom: 6rem; }
+.block-container { max-width: 960px; padding-top: 3rem; padding-bottom: 6rem; }
 [data-testid="stDeployButton"], .stAppDeployButton, [data-testid="stToolbar"], #MainMenu, footer { display: none !important; }
 
 /* quiet header: name and one line, over a hairline */
@@ -52,8 +52,8 @@ STYLE = """
 .app-sub { opacity: .62; font-size: .92rem; }
 
 /* the view switcher reads as tabs, not as a button group */
-[data-testid="stSegmentedControl"] { margin-bottom: .4rem; }
-[data-testid="stSegmentedControl"] button { padding: .35rem 1.1rem; font-weight: 600; }
+[data-testid="stButtonGroup"] { margin-bottom: .4rem; }
+[data-testid="stButtonGroup"] button { padding: .35rem 1.1rem; font-weight: 600; }
 
 /* cards, metrics, quotes */
 [data-testid="stMetric"] { background: rgba(128,128,128,.09); border-radius: .75rem; padding: .7rem 1rem; }

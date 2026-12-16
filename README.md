@@ -4,6 +4,8 @@ Ask questions about your own lecture notes and get **cited** answers, a tiered s
 
 ![Demo: a cited answer, a refusal, a study guide and a mixed quiz with scoring](docs/demo.gif)
 
+The interface has a light and a dark theme (it follows your system), a pinned chat box, numbered source markers with each source listed once underneath, and a status badge on every answer (verified, not in your notes, not verified, withheld).
+
 It is a learning project: a small agent built from scratch to practise grounding, evaluation and prompt-injection defence. The numbers below come from small tests on a fictional course, and the [limitations](#limitations) section says where it falls short.
 
 ## What it does
@@ -81,7 +83,7 @@ Writes a practice quiz to `docs/sample_quiz.md` (prints it instead with `--notes
 ```bash
 python -m pytest
 ```
-Runs the 421 tests. They use a scripted fake model, so they need no network or credentials, which makes this a quick way to check the install worked.
+Runs the 434 tests. They use a scripted fake model, so they need no network or credentials, which makes this a quick way to check the install worked.
 
 With the sample notes, the guide and quiz commands overwrite the sample files in `docs/`, so `git status` will show them as changed. The weak-match refusal is off for `--notes` folders, because its threshold was tuned on the sample notes.
 

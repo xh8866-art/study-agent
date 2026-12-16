@@ -18,9 +18,9 @@ def number_citations(text: str) -> tuple[str, list[str]]:
     sources: list[str] = []
 
     def marker(m):
-        cite = m.group(1)
+        cite, punct = m.group(1), m.group(2)
         if cite not in sources:
             sources.append(cite)
-        return f" :gray-badge[{sources.index(cite) + 1}]"
+        return f"{punct} :gray-badge[{sources.index(cite) + 1}]"    # the full stop stays with its sentence
 
-    return re.sub(r"\s*" + CITATION.pattern, marker, text or ""), sources
+    return re.sub(r"\s*" + CITATION.pattern + r"([.,;:!?]?)", marker, text or ""), sources

@@ -38,3 +38,8 @@ def test_a_citation_in_a_bullet_keeps_the_bullet_intact():
 def test_badge_text_escapes_what_markdown_would_read():
     assert badge_text("week2_airflow_orchestration.md") == "week2\\_airflow\\_orchestration.md"
     assert badge_text("a*b`c[d]") == "a\\*b\\`c\\[d\\]"
+
+
+def test_a_full_stop_after_the_citation_moves_in_front_of_the_marker():
+    text, _ = number_citations(f"A task is idempotent {A}. Retries re-run tasks {B}.")
+    assert text == "A task is idempotent. :gray-badge[1] Retries re-run tasks. :gray-badge[2]"
