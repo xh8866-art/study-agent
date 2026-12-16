@@ -234,19 +234,34 @@ def show_answer(res) -> None:
             st.text(chunk["text"])
 
 
+def _title_of(chunk, repeated: set[str]) -> str | None:
+    """A usable topic for a chunk: its section heading, or for slides and pages the first line of text.
+    Rejects numbers, fragments, long sentences and lines repeated across pages (running headers)."""
+    if not re.match(r"(?i)(page|slide|section)\b", chunk.location):
+        return chunk.location.strip().rstrip(".:")
+    line = chunk.text.strip().split("\n", 1)[0].strip().rstrip(".:")
+    words = line.split()
+    if not (1 <= len(words) <= 7 and 4 <= len(line) <= 60) or sum(ch.isalpha() for ch in line) < 4:
+        return None
+    return None if line.lower() in repeated else line
+
+
 def suggested_questions(ws, n: int = 3) -> list[str]:
-    """Starter questions for uploaded notes, built from their own section titles (no model call).
-    Slides and pages have no title ("page 3"), so those fall back to the file name."""
+    """Starter questions for uploaded notes, built from their own titles (no model call), taken round
+    robin across files. A file with no usable title gets "key points in <file>" instead."""
+    seen = Counter(c.text.strip().split("\n", 1)[0].strip().lower() for c in ws.chunks)
+    repeated = {line for line, k in seen.items() if k >= 3}
     per_file: dict[str, list[str]] = {}
     for c in ws.chunks:
-        if not re.match(r"(?i)(page|slide|section)\b", c.location):
-            per_file.setdefault(c.source, []).append(c.location)
+        title = _title_of(c, repeated)
+        if title and title not in per_file.setdefault(c.source, []):
+            per_file[c.source].append(title)
     out: list[str] = []
-    for round_ in range(3):
+    for round_ in range(n):
         for name in ws.sources:
             titles = per_file.get(name, [])
             if round_ < len(titles) and len(out) < n:
-                out.append(f"What do my notes say about {titles[round_].rstrip('.:')}?")
+                out.append(f"What do my notes say about {titles[round_]}?")
     for name in ws.sources:
         if len(out) < n:
             out.append(f"What are the key points in {name}?")

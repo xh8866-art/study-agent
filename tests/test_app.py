@@ -161,6 +161,19 @@ def test_uploaded_notes_get_the_same_home_screen_with_starter_questions_from_the
     assert len(set(labels)) == 3
 
 
+def test_starter_questions_for_a_slide_deck_use_the_slide_titles(tmp_path):
+    import shutil
+    from workspace import build_workspace
+    shutil.copy("sample_notes/week5_sql_performance_slides.pdf", tmp_path)
+    at = new_app()
+    at.session_state["upload_ws"] = build_workspace(str(tmp_path))
+    at.sidebar.radio(key="source").set_value("My own notes").run()
+    assert not at.exception, at.exception
+    labels = [b.label for b in at.button if b.key and b.key.startswith("example")]
+    assert labels[1:] == ["What do my notes say about Reading a query plan?", "What do my notes say about Indexes?"]
+    assert not any("key points" in l for l in labels)
+
+
 def test_study_guide_tab_builds_a_cited_guide(monkeypatch):
     install(monkeypatch, content_fake)
     at = new_app()
