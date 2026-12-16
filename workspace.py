@@ -11,7 +11,7 @@ from pathlib import Path
 from chunker import Chunk, chunk_sections, group_units
 from guard import scan
 from index import build_index
-from loader import LOADERS, MIN_WORDS, SUPPORTED, Skipped, load_folder
+from loader import LOADERS, SUPPORTED, Skipped, load_folder
 
 MAX_FILES = 20
 MAX_FILE_BYTES = 50_000_000     # a 100-200 slide deck with pictures is often 10-50 MB
@@ -133,8 +133,7 @@ def group_not_used(items: list[Skipped]) -> list[tuple[str, str, list[str]]]:
     """[(file, reason, [locations])], so 40 image-only slides read as one line, not forty."""
     groups: dict[tuple[str, str], list[str]] = {}
     for it in items:
-        reason = f"under {MIN_WORDS} words of text" if it.reason.startswith("only ") else it.reason
-        groups.setdefault((it.source, reason), []).append(it.location)
+        groups.setdefault((it.source, it.reason), []).append(it.location)
     return [(src, reason, locs) for (src, reason), locs in groups.items()]
 
 

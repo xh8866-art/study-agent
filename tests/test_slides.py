@@ -153,7 +153,7 @@ def mixed_deck(tmp_path):
 
 def test_the_workspace_lists_unused_slides_with_reasons(mixed_deck):
     reasons = {reason: len(locs) for _, reason, locs in group_not_used(mixed_deck.not_used)}
-    assert reasons == {"no text, probably an image (OCR is not supported)": 12, "under 10 words of text": 1}
+    assert reasons == {"no text, probably an image (OCR is not supported)": 12, "under 4 words of text": 1}
     assert len(mixed_deck.chunks) == 30
 
 
@@ -186,3 +186,55 @@ def test_the_app_shows_what_was_not_used_and_builds_the_guide_from_units(monkeyp
     at.tabs[1].button(key="guide_go").click().run()
     assert not at.exception, at.exception
     assert len(calls) == len(mixed_deck.units) and len(calls) < 15       # not one call per slide (30)
+
+
+# --- how short a slide can be -----------------------------------------------------------------
+
+def short_deck(tmp_path, *slides):
+    from pptx import Presentation
+    folder = tmp_path / "short"
+    folder.mkdir()
+    prs = Presentation()
+    for title, bullets in slides:
+        add_text_slide(prs, title, bullets)
+    prs.save(folder / "d.pptx")
+    return folder
+
+
+def test_a_slide_needs_four_words_not_ten(tmp_path):
+    folder = short_deck(tmp_path,
+                        ("Late work", ["10% per day"]),            # 5 words: a real one-line fact
+                        ("Late", ["10% per day"]),                 # exactly 4
+                        ("Questions?", ["Thank you"]),             # 3
+                        ("Break", []))                             # 1
+    ws = build_workspace(folder)
+    assert [c.location for c in ws.chunks] == ["slide 1: Late work", "slide 2: Late"]
+    assert {r for _, r, _ in group_not_used(ws.not_used)} == {"under 4 words of text"}
+    assert [l for _, _, locs in group_not_used(ws.not_used) for l in locs] == ["slide 3: Questions?", "slide 4: Break"]
+    ws.close()
+
+
+def test_a_short_slide_is_searchable_and_citable(tmp_path):
+    from tools import search_notes
+    folder = short_deck(tmp_path, ("Late work", ["10% per day"]))
+    ws = build_workspace(folder)
+    hits = search_notes("late work penalty per day", db_path=ws.db_path)
+    assert hits and hits[0]["citation"] == "d.pptx > slide 1: Late work"
+    ws.close()
+
+
+def test_a_short_slide_joins_its_neighbours_for_the_guide_and_quiz(tmp_path):
+    folder = short_deck(tmp_path, ("Late work", ["10% per day"]), ("Grading", ["Homework is graded within seven days of submission"]))
+    ws = build_workspace(folder)
+    assert len(ws.chunks) == 2 and [u.location for u in ws.units] == ["slides 1-2"]
+    ws.close()
+
+
+def test_markdown_sections_keep_the_ten_word_floor(tmp_path):
+    folder = tmp_path / "md"
+    folder.mkdir()
+    (folder / "n.md").write_text("# Title line\n\n## Grain\nOne row per order line.\n\n## Long\n" + "word " * 12 + "\n")
+    ws = build_workspace(folder)
+    assert [c.location for c in ws.chunks] == ["Long"]
+    assert {r for _, r, _ in group_not_used(ws.not_used)} == {"under 10 words of text"}
+    ws.close()

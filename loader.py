@@ -19,7 +19,8 @@ from pypdf import PdfReader
 
 from guard import strip_hidden
 
-MIN_WORDS = 10  # drop tiny fragments such as a title line with no real content
+MIN_WORDS = 10        # drop tiny fragments such as a title line with no real content
+MIN_WORDS_SLIDE = 4   # slides and PDF pages: a short slide can be a real one-line fact, so the floor is lower
 SUPPORTED = {".md", ".txt", ".pdf", ".docx", ".pptx"}
 
 
@@ -37,14 +38,15 @@ class Skipped:
     reason: str
 
 
-def _keep(sections: list[Section], skipped: list[Skipped] | None = None) -> list[Section]:
+def _keep(sections: list[Section], skipped: list[Skipped] | None = None,
+          min_words: int = MIN_WORDS) -> list[Section]:
     kept = []
     for s in sections:
         words = len(s.text.split())
-        if words >= MIN_WORDS:
+        if words >= min_words:
             kept.append(s)
         elif skipped is not None and words:   # empty ones are reported by the loader that knows why
-            skipped.append(Skipped(s.source, s.location, f"only {words} word(s) of text (under {MIN_WORDS})"))
+            skipped.append(Skipped(s.source, s.location, f"under {min_words} words of text"))
     return kept
 
 
@@ -123,7 +125,7 @@ def load_pdf(path: Path, sanitize: bool = True, skipped: list[Skipped] | None = 
                     stacklevel=2,
                 )
         sections.append(Section(path.name, f"page {i}", text))
-    return _keep(sections, skipped)
+    return _keep(sections, skipped, MIN_WORDS_SLIDE)
 
 
 # --- PowerPoint -----------------------------------------------------------------------------
@@ -181,7 +183,7 @@ def load_pptx(path: Path, sanitize: bool = True, skipped: list[Skipped] | None =
         if not text:
             skip(f"slide {i}", "no text, probably an image (OCR is not supported)")
         sections.append(Section(path.name, location, text))
-    return _keep(sections, skipped)
+    return _keep(sections, skipped, MIN_WORDS_SLIDE)
 
 
 LOADERS = {".md": load_markdown, ".txt": load_text,

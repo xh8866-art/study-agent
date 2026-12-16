@@ -74,11 +74,12 @@ def test_short_but_nonempty_page_does_not_warn(tmp_path):
         load_pdf(path)
 
 
-def test_sample_slide_deck_keeps_content_pages_and_drops_short_slides():
+def test_sample_slide_deck_keeps_short_pages_that_have_a_few_words():
     sections = load_pdf(Path("sample_notes/week5_sql_performance_slides.pdf"))
-    # pages 1 (title) and 5 (three-word flow) are under the word minimum
-    assert [s.location for s in sections] == ["page 2", "page 3", "page 4", "page 6"]
-    assert sections[0].text.startswith("Reading a query plan")  # no headings: title is text
+    # page 1 (a 7-word title slide) and page 5 (a 7-word "Query flow" slide) clear the 4-word floor
+    assert [s.location for s in sections] == [f"page {i}" for i in range(1, 7)]
+    assert sections[1].text.startswith("Reading a query plan")  # no headings: title is text
+    assert sections[4].text.startswith("Query flow")
 
 
 def test_load_folder_picks_up_pdf_and_skips_other_files(tmp_path):

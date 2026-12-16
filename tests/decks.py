@@ -19,7 +19,7 @@ def add_text_slide(prs, title, bullets, notes=None):
     slide = prs.slides.add_slide(prs.slide_layouts[1])      # title + content
     slide.shapes.title.text = title
     body = slide.placeholders[1].text_frame
-    body.text = bullets[0]
+    body.text = bullets[0] if bullets else ""
     for b in bullets[1:]:
         body.add_paragraph().text = b
     if notes:
