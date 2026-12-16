@@ -113,10 +113,6 @@ blockquote { border-left: 3px solid rgba(128,128,128,.45) !important; opacity: .
 .st-key-tier-0 { border-left: 3px solid var(--accent); border-radius: 1rem; }
 .st-key-tier-1 { border-left: 3px solid rgba(128,128,128,.45); border-radius: 1rem; }
 
-/* menu: keep only the theme switch */
-[data-testid="stMainMenuItem-rerun"], [data-testid="stMainMenuItem-autoRerun"], [data-testid="stMainMenuItem-clearCache"],
-[data-testid="stMainMenuItem-print"], [data-testid="stMainMenuItem-recordScreencast"], [data-testid="stMainMenuDivider"] { display: none !important; }
-
 /* inputs, uploader, expanders: one radius and one soft border */
 [data-baseweb="input"], [data-baseweb="textarea"], [data-baseweb="select"] > div { border-radius: .7rem !important; border-color: rgba(128,128,128,.3) !important; }
 [data-testid="stFileUploaderDropzone"] { border: 1px dashed rgba(128,128,128,.45); border-radius: 1rem; background: transparent; }
