@@ -83,7 +83,7 @@ Writes a practice quiz to `docs/sample_quiz.md` (prints it instead with `--notes
 ```bash
 python -m pytest
 ```
-Runs the 440 tests. They use a scripted fake model, so they need no network or credentials, which makes this a quick way to check the install worked.
+Runs the 441 tests. They use a scripted fake model, so they need no network or credentials, which makes this a quick way to check the install worked.
 
 With the sample notes, the guide and quiz commands overwrite the sample files in `docs/`, so `git status` will show them as changed. The weak-match refusal is off for `--notes` folders, because its threshold was tuned on the sample notes.
 
@@ -150,13 +150,13 @@ Lecture decks work, with some limits. `.pptx` files are read directly (titles, b
 
 - **Search and citations use single slides**, so a citation names one slide, like `[lecture.pptx > slide 14: Idempotency]`.
 - **The study guide and quiz use groups of slides** (about 220 words each, labelled `slides 14-19`). One slide is too little to ask a fair question about, and a 150-slide deck would otherwise give 150 "must know" points. The guide is capped at 40 "must know" and 60 "if time" points, spread evenly across the deck, and says when it was cut.
-- **Not everything is read.** Pictures and diagrams are not read (there is no OCR), hidden slides are left out, and slides or PDF pages with under 4 words of text are skipped (Markdown, Word and text sections need 10, because a short one there is usually a heading with nothing under it). The app lists every slide it did not use, with the reason, in the sidebar.
+- **Not everything is read.** Pictures and diagrams are not read (there is no OCR), hidden slides are left out, and slides or PDF pages with under 2 words of text are skipped, along with short filler slides ("Thank you", "Questions?", "Agenda", a bare page number). Markdown, Word and text sections need 4 words, because a shorter one is usually a heading with nothing under it. The app lists every slide it did not use, with the reason, in the sidebar.
 - **Short slides cost something too.** Keeping a 7-word diagram slide like "Query flow: Parse → Optimize → Execute" makes it searchable, and it also gives the model a thin source to over-read: see the `p04` result under [Results](#results).
 - Old `.ppt` files are not supported: in PowerPoint use Save As and pick `.pptx` or PDF.
 
 An offline check on synthetic 150-slide decks is in [docs/slide_decks.md](docs/slide_decks.md) (`python scale_check.py` reproduces it). It covers loading, grouping, search and the size limit. It does **not** measure answer, guide or quiz quality on real slides, which has not been done.
 
-A live check on decks built from the sample notes (`python deck_eval.py`, results in [docs/deck_eval.md](docs/deck_eval.md)) scored **24/27** on questions (23/27 in the first run, before slides with 4 to 9 words were kept), against 25/27 on the original notes. It missed one question it should have refused (`o04`), because the weak-match filter is off for uploads. In that check 9 of 12 sampled study-guide points were judged supported (75%), and 9 of 9 quiz questions passed the code checks. The decks were machine-made from prose, so they are easier than real slides. Real course decks have not been measured. It was also tried by hand on one real 83-page lecture PDF (not included in this repo): the answers I checked, a 5-question quiz and a sample of study-guide points matched their cited pages, and the test found two bugs, now fixed (a PDF text quirk that hid a term from search, and topic guides that pulled in off-topic points). That is a handful of spot checks on one deck, not a measured accuracy.
+A live check on decks built from the sample notes (`python deck_eval.py`, results in [docs/deck_eval.md](docs/deck_eval.md)) scored **25/27** on questions (23/27 in the first run, before short slides were kept, then 24/27 with a 4-word floor), against 25/27 on the original notes. It missed two: `a07` cited a related section instead of the one the test expected, and `o04` was answered when it should have been refused, because the weak-match filter is off for uploads. In that check 9 of 12 sampled study-guide points were judged supported (75%), and 8 of 9 quiz questions passed the code checks. The decks were machine-made from prose, so they are easier than real slides. Real course decks have not been measured. It was also tried by hand on one real 83-page lecture PDF (not included in this repo): the answers I checked, a 5-question quiz and a sample of study-guide points matched their cited pages, and the test found two bugs, now fixed (a PDF text quirk that hid a term from search, and topic guides that pulled in off-topic points). That is a handful of spot checks on one deck, not a measured accuracy.
 
 ## Results
 

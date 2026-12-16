@@ -6,7 +6,7 @@ Offline, no model calls, on **synthetic** 150-slide decks (`python scale_check.p
 
 - File size 1.43 MB; loaded, chunked and indexed in 0.1 s.
 - Slides used: 96 of 150 (average 40 words each).
-- Not used, and reported in the app: 16 x hidden slide; 30 x no text, probably an image (OCR is not supported); 8 x under 4 words of text.
+- Not used, and reported in the app: 16 x hidden slide; 30 x no text, probably an image (OCR is not supported); 8 x under 2 words of text.
 
 ## 2. Study units and model calls
 

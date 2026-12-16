@@ -21,7 +21,7 @@ Checks per question: valid JSON shape, four distinct non-empty options, the answ
 | out_of_scope | 7/7 (100%) | gave exactly the refusal sentence |
 | **all** | **25/27 (93%)** | |
 
-Runs ending `unverified`: 1. Runs stopped by a cap: 0. Runs that needed a corrective revision: 6. Average tokens per question: 2168.
+Runs ending `unverified`: 1. Runs stopped by a cap: 0. Runs that needed a corrective revision: 6. Average tokens per question: 2159.
 
 Answerable questions that were answered but still ended with a "the notes do not cover..." sentence: 0/15 (0%). Those sentences are exempt from verification, so they are unchecked, and some contradict the answer just given.
 

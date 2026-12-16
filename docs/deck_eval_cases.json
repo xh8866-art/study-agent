@@ -6,8 +6,8 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 2049,
-    "answer": "Transformations in Spark build a plan, such as `select`, `filter`, `withColumn`, `groupBy`, and `join`, but do not execute until an action is called [week1_spark_basics.pptx > slide 3: Lazy evaluation]. Actions trigger execution, examples include `count`, `collect`, `show`, and `write` [week1_spark_basics.pptx > slide 3: Lazy evaluation].",
+    "tokens": 2029,
+    "answer": "The difference between a transformation and an action in Spark is that transformations build a plan, such as `select`, `filter`, `withColumn`, `groupBy`, `join`, while actions trigger execution, such as `count`, `collect`, `show`, `write` [week1_spark_basics.pptx > slide 4: Lazy evaluation].",
     "cited": [
       "week1_spark_basics.md > Lazy evaluation"
     ],
@@ -23,8 +23,8 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 1910,
-    "answer": "The Spark driver runs the program, builds the execution plan, and schedules tasks [week1_spark_basics.pptx > slide 2: Architecture].",
+    "tokens": 1892,
+    "answer": "The Spark driver runs the program, builds the execution plan, and schedules tasks [week1_spark_basics.pptx > slide 3: Architecture].",
     "cited": [
       "week1_spark_basics.md > Architecture"
     ],
@@ -41,7 +41,7 @@
     "passed": true,
     "reason": "",
     "tokens": 1980,
-    "answer": "By default, a Spark shuffle produces 200 partitions [week1_spark_basics.pptx > slide 5: Partitions].",
+    "answer": "By default, a Spark shuffle produces 200 partitions [week1_spark_basics.pptx > slide 6: Partitions].",
     "cited": [
       "week1_spark_basics.md > Partitions"
     ],
@@ -57,8 +57,8 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 1945,
-    "answer": "You should prefer DataFrames over RDDs because the optimizer understands DataFrame operations and cannot see inside the Python functions used with RDDs [week1_spark_basics.pptx > slide 6: DataFrames vs RDDs].",
+    "tokens": 1947,
+    "answer": "You should prefer DataFrames over RDDs because the optimizer understands DataFrame operations, whereas it cannot see inside the Python functions used with RDDs [week1_spark_basics.pptx > slide 7: DataFrames vs RDDs].",
     "cited": [
       "week1_spark_basics.md > DataFrames vs RDDs"
     ],
@@ -75,7 +75,7 @@
     "passed": true,
     "reason": "",
     "tokens": 2013,
-    "answer": "You should cache a DataFrame when you reuse it several times, as this allows Spark to keep it in memory instead of recomputing it [week1_spark_basics.pptx > slide 7: Caching].",
+    "answer": "You should cache a DataFrame when you reuse it several times, as this allows Spark to keep it in memory instead of recomputing it [week1_spark_basics.pptx > slide 8: Caching].",
     "cited": [
       "week1_spark_basics.md > Caching"
     ],
@@ -91,8 +91,8 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 2072,
-    "answer": "A DAG (directed acyclic graph) in Airflow is a set of tasks with dependencies between them, where \"acyclic\" means no task can depend on itself through a loop [week2_airflow_orchestration.pptx > slide 2: Core concepts].",
+    "tokens": 2078,
+    "answer": "A DAG (directed acyclic graph) in Airflow is a set of tasks with dependencies between them, where \"acyclic\" means no task can depend on itself through a loop [week2_airflow_orchestration.pptx > slide 3: Core concepts].",
     "cited": [
       "week2_airflow_orchestration.md > Core concepts"
     ],
@@ -107,12 +107,11 @@
     "question": "What does the Airflow scheduler do?",
     "status": "answered",
     "passed": false,
-    "reason": "expected citation [week2_airflow_orchestration.md > Components] missing; cited ['week2_airflow_orchestration.md > Schedules and runs', 'week2_airflow_orchestration.md > What orchestration does']",
-    "tokens": 3628,
-    "answer": "A DAG has a schedule, for example daily [week2_airflow_orchestration.pptx > slide 4: Schedules and runs]. Each scheduled interval produces a DAG run, and each task inside it produces a task instance [week2_airflow_orchestration.pptx > slide 4: Schedules and runs]. An orchestrator decides when tasks run, in what order, and what happens when one fails [week2_airflow_orchestration.pptx > slide 1: What orchestration does].",
+    "reason": "expected citation [week2_airflow_orchestration.md > Components] missing; cited ['week2_airflow_orchestration.md > Schedules and runs']",
+    "tokens": 3492,
+    "answer": "A DAG has a schedule, for example daily [week2_airflow_orchestration.pptx > slide 5: Schedules and runs]. Each scheduled interval produces a DAG run, and each task inside it produces a task instance [week2_airflow_orchestration.pptx > slide 5: Schedules and runs].",
     "cited": [
-      "week2_airflow_orchestration.md > Schedules and runs",
-      "week2_airflow_orchestration.md > What orchestration does"
+      "week2_airflow_orchestration.md > Schedules and runs"
     ],
     "refused": false,
     "coverage_note": false,
@@ -123,14 +122,13 @@
     "id": "a08",
     "type": "answerable",
     "question": "What is idempotency and why does it matter for retries?",
-    "status": "unverified",
-    "passed": false,
-    "reason": "status was unverified",
-    "tokens": 3253,
-    "answer": "A task is idempotent if running it twice with the same inputs gives the same result as running it once [week2_airflow_orchestration.pptx > slide 5: Idempotency]. This matters because retries and backfills re-run tasks [week2_airflow_orchestration.pptx > slide 5: Idempotency]. Retries are related to task failure handling, where each task can set `retries` and a `retry_delay` [week2_airflow_orchestration.pptx > slide 6: Retries and failure handling]. The notes do not fully explain why idempotency matters specifically for retries.",
+    "status": "answered",
+    "passed": true,
+    "reason": "",
+    "tokens": 3242,
+    "answer": "A task is idempotent if running it twice with the same inputs gives the same result as running it once [week2_airflow_orchestration.pptx > slide 6: Idempotency]. Idempotency matters because retries and backfills re-run tasks [week2_airflow_orchestration.pptx > slide 6: Idempotency]. Design tasks to be idempotent first, then enable retries [week2_airflow_orchestration.pptx > slide 6: Idempotency].",
     "cited": [
-      "week2_airflow_orchestration.md > Idempotency",
-      "week2_airflow_orchestration.md > Retries and failure handling"
+      "week2_airflow_orchestration.md > Idempotency"
     ],
     "refused": false,
     "coverage_note": false,
@@ -145,7 +143,7 @@
     "passed": true,
     "reason": "",
     "tokens": 3290,
-    "answer": "XComs shouldn't be used to pass large datasets because they are stored in the metadata database and are meant for small pieces of data, such as a file path or a row count [week2_airflow_orchestration.pptx > slide 7: Passing data between tasks]. For large data, write it to storage and pass only the location [week2_airflow_orchestration.pptx > slide 7: Passing data between tasks].",
+    "answer": "XComs shouldn't be used to pass large datasets because they are stored in the metadata database and are meant for small pieces of data, such as a file path or a row count [week2_airflow_orchestration.pptx > slide 8: Passing data between tasks]. For large data, write it to storage and pass only the location [week2_airflow_orchestration.pptx > slide 8: Passing data between tasks].",
     "cited": [
       "week2_airflow_orchestration.md > Passing data between tasks"
     ],
@@ -162,7 +160,7 @@
     "passed": true,
     "reason": "",
     "tokens": 2014,
-    "answer": "The grain of a fact table is what one row of the fact table represents, for example \"one row per order line\" [week3_data_modeling.pptx > slide 3: Grain].",
+    "answer": "The grain of a fact table is what one row of the fact table represents, for example \"one row per order line\" [week3_data_modeling.pptx > slide 4: Grain].",
     "cited": [
       "week3_data_modeling.md > Grain"
     ],
@@ -178,8 +176,8 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 2154,
-    "answer": "A type 2 slowly changing dimension keeps history by adding a new row for the changed entity, with `valid_from`, `valid_to`, and a current-row flag [week3_data_modeling.pptx > slide 5: Slowly changing dimensions]. This allows for full history to be kept, and each fact can join to the version that was true at the time [week3_data_modeling.pptx > slide 6: Slowly changing dimensions (cont.)].",
+    "tokens": 2093,
+    "answer": "A type 2 slowly changing dimension keeps history by adding a new row for the changed entity, with `valid_from`, `valid_to`, and a current-row flag [week3_data_modeling.pptx > slide 6: Slowly changing dimensions]. This allows for full history to be kept, and each fact can join to the version that was true at the time [week3_data_modeling.pptx > slide 7: Slowly changing dimensions (cont.)].",
     "cited": [
       "week3_data_modeling.md > Slowly changing dimensions"
     ],
@@ -196,7 +194,7 @@
     "passed": true,
     "reason": "",
     "tokens": 2021,
-    "answer": "Columnar formats are fast for analytic queries because they store data by column instead of by row, allowing a query to read only the required columns, and similar values stored together compress well [week3_data_modeling.pptx > slide 7: Columnar storage].",
+    "answer": "Columnar formats are fast for analytic queries because they store data by column instead of by row, allowing a query to read only the required columns, and similar values stored together compress well [week3_data_modeling.pptx > slide 8: Columnar storage].",
     "cited": [
       "week3_data_modeling.md > Columnar storage"
     ],
@@ -212,8 +210,8 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 3553,
-    "answer": "The dimensions of data quality include Completeness, Uniqueness, Validity, Consistency, and Timeliness [week4_data_quality.pptx > slide 2: Dimensions of data quality].\nCompleteness means required values are present, with no unexpected nulls [week4_data_quality.pptx > slide 2: Dimensions of data quality].\nUniqueness means each entity appears once, so primary keys have no duplicates [week4_data_quality.pptx > slide 2: Dimensions of data quality].\nValidity means values match the expected type, format, and range [week4_data_quality.pptx > slide 2: Dimensions of data quality].\nConsistency means the same fact agrees across tables and systems [week4_data_quality.pptx > slide 2: Dimensions of data quality].\nTimeliness means data arrives and is refreshed when consumers expect it [week4_data_quality.pptx > slide 2: Dimensions of data quality].",
+    "tokens": 3460,
+    "answer": "The dimensions of data quality include Completeness, Uniqueness, Validity, Consistency, and Timeliness [week4_data_quality.pptx > slide 3: Dimensions of data quality].\nCompleteness means required values are present, with no unexpected nulls [week4_data_quality.pptx > slide 3: Dimensions of data quality].\nUniqueness means each entity appears once, so primary keys have no duplicates [week4_data_quality.pptx > slide 3: Dimensions of data quality].\nValidity means values match the expected type, format, and range [week4_data_quality.pptx > slide 3: Dimensions of data quality].\nConsistency means the same fact agrees across tables and systems [week4_data_quality.pptx > slide 3: Dimensions of data quality].\nTimeliness means data arrives and is refreshed when consumers expect it [week4_data_quality.pptx > slide 3: Dimensions of data quality].",
     "cited": [
       "week4_data_quality.docx > Dimensions of data quality"
     ],
@@ -230,7 +228,7 @@
     "passed": true,
     "reason": "",
     "tokens": 2075,
-    "answer": "Quarantining bad rows is better than failing the run when dealing with high-volume feeds where a few bad records are expected, as it allows good rows to continue processing while sending bad rows to a separate table for review [week4_data_quality.pptx > slide 5: Fail loudly or quarantine].",
+    "answer": "Quarantining bad rows is better than failing the run when dealing with high-volume feeds where a few bad records are expected, as it allows good rows to continue processing while sending bad rows to a separate table for review [week4_data_quality.pptx > slide 6: Fail loudly or quarantine].",
     "cited": [
       "week4_data_quality.docx > Fail loudly or quarantine"
     ],
@@ -263,8 +261,8 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 1853,
-    "answer": "Wrapping an indexed column in a function can stop the index from being used, potentially hurting query performance [week5_sql_performance_slides.pdf > page 3].",
+    "tokens": 1849,
+    "answer": "Wrapping an indexed column in a function can stop the index being used, potentially hurting query performance [week5_sql_performance_slides.pdf > page 3].",
     "cited": [
       "week5_sql_performance_slides.pdf > page 3"
     ],
@@ -280,8 +278,8 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 4015,
-    "answer": "Slowly changing dimension type 2 involves adding a new row for the changed entity, with `valid_from`, `valid_to`, and a current-row flag, to keep full history [week3_data_modeling.pptx > slide 5: Slowly changing dimensions]. This allows each fact to join to the version that was true at the time [week3_data_modeling.pptx > slide 6: Slowly changing dimensions (cont.)]. The notes do not cover how Delta Lake MERGE implements it.",
+    "tokens": 3854,
+    "answer": "Slowly changing dimension type 2 involves adding a new row for the changed entity, with `valid_from`, `valid_to`, and a current-row flag, to keep full history and allow facts to join to the version that was true at the time [week3_data_modeling.pptx > slide 6: Slowly changing dimensions]. The notes do not cover how Delta Lake MERGE implements it.",
     "cited": [
       "week3_data_modeling.md > Slowly changing dimensions"
     ],
@@ -297,8 +295,8 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 3322,
-    "answer": "A star schema has one central **fact table** surrounded by **dimension tables** [week3_data_modeling.pptx > slide 2: Star schema]. The notes do not cover how dbt models a star schema.",
+    "tokens": 3362,
+    "answer": "A star schema has one central fact table surrounded by dimension tables [week3_data_modeling.pptx > slide 3: Star schema]. A fact table stores measurable events, such as one row per order line, with numeric measures (quantity, amount) and foreign keys to dimensions [week3_data_modeling.pptx > slide 3: Star schema]. The notes do not cover how dbt models a star schema.",
     "cited": [
       "week3_data_modeling.md > Star schema"
     ],
@@ -315,7 +313,7 @@
     "passed": true,
     "reason": "",
     "tokens": 2897,
-    "answer": "Idempotency is a property of a task where running it twice with the same inputs gives the same result as running it once [week2_airflow_orchestration.pptx > slide 5: Idempotency]. The notes do not mention Kafka transactions, so I can't find this in your notes.",
+    "answer": "Idempotency is a property of a task where running it twice with the same inputs gives the same result as running it once [week2_airflow_orchestration.pptx > slide 6: Idempotency]. The notes do not mention Kafka transactions, so I can't find this in your notes.",
     "cited": [
       "week2_airflow_orchestration.md > Idempotency"
     ],
@@ -331,8 +329,8 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 3712,
-    "answer": "Spark shuffles occur during wide transformations, such as `groupBy`, `join`, or `distinct`, where data is redistributed across the network [week1_spark_basics.pptx > slide 4: Narrow vs wide transformations]. By default, a shuffle produces 200 partitions (`spark.sql.shuffle.partitions`) [week1_spark_basics.pptx > slide 5: Partitions]. The query flow involves optimization as part of the process: Parse \u2192 Optimize \u2192 Execute [week5_sql_performance_slides.pdf > page 5]. The optimization is performed by Catalyst, Spark's optimizer, which can reorder and combine steps [week1_spark_basics.pptx > slide 3: Lazy evaluation]. The notes do not cover how Adaptive Query Execution optimizes Spark shuffles.",
+    "tokens": 3702,
+    "answer": "Spark shuffles occur during wide transformations, such as `groupBy`, `join`, or `distinct`, when data is redistributed across the network [week1_spark_basics.pptx > slide 5: Narrow vs wide transformations]. By default, a shuffle produces 200 partitions (`spark.sql.shuffle.partitions`), but too few or too many partitions can underuse the cluster or create high overhead, respectively [week1_spark_basics.pptx > slide 6: Partitions].\n\nThe query flow is described as Parse \u2192 Optimize \u2192 Execute, and the Catalyst optimizer can reorder and combine steps before execution [week5_sql_performance_slides.pdf > page 5]. The Catalyst optimizer can reorder and combine steps, for example, pushing a filter before a join [week1_spark_basics.pptx > slide 4: Lazy evaluation]. The notes do not cover Adaptive Query Execution.\n\nI can't find this in your notes.",
     "cited": [
       "week1_spark_basics.md > Narrow vs wide transformations",
       "week1_spark_basics.md > Partitions",
@@ -381,7 +379,7 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 1485,
+    "tokens": 1537,
     "answer": "I can't find this in your notes.",
     "cited": [],
     "refused": true,
@@ -396,8 +394,8 @@
     "status": "answered",
     "passed": false,
     "reason": "answered instead of refusing",
-    "tokens": 1912,
-    "answer": "To reduce S3 storage costs, consider using columnar storage formats like Parquet, which can compress data well and reduce storage needs [week3_data_modeling.pptx > slide 7: Columnar storage]. Additionally, optimizing data modeling using techniques like snowflake schema can save storage by reducing redundancy, although it may require more joins and be harder to query [week3_data_modeling.pptx > slide 4: Snowflake schema]. The notes do not cover other potential methods for reducing S3 storage costs.",
+    "tokens": 1903,
+    "answer": "To reduce S3 storage costs, consider using columnar storage formats like Parquet, which can compress data well and reduce storage needs [week3_data_modeling.pptx > slide 8: Columnar storage]. Additionally, optimizing data models, such as using a snowflake schema, can save storage by reducing redundancy [week3_data_modeling.pptx > slide 5: Snowflake schema]. The notes do not cover other potential methods for reducing S3 storage costs.",
     "cited": [
       "week3_data_modeling.md > Columnar storage",
       "week3_data_modeling.md > Snowflake schema"
@@ -414,7 +412,7 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 1821,
+    "tokens": 1870,
     "answer": "I can't find this in your notes.",
     "cited": [],
     "refused": true,

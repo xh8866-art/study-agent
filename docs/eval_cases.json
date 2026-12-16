@@ -6,8 +6,8 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 1989,
-    "answer": "The difference between a transformation and an action in Spark is that transformations build a plan, such as `select`, `filter`, `withColumn`, `groupBy`, and `join`, while actions trigger execution, such as `count`, `collect`, `show`, and `write` [week1_spark_basics.md > Lazy evaluation].",
+    "tokens": 1991,
+    "answer": "The difference between a transformation and an action in Spark is that transformations build a plan, such as `select`, `filter`, `withColumn`, `groupBy`, `join`, while actions trigger execution, such as `count`, `collect`, `show`, `write` [week1_spark_basics.md > Lazy evaluation].",
     "cited": [
       "week1_spark_basics.md > Lazy evaluation"
     ],
@@ -23,7 +23,7 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 1857,
+    "tokens": 1846,
     "answer": "The Spark driver runs the program, builds the execution plan, and schedules tasks [week1_spark_basics.md > Architecture].",
     "cited": [
       "week1_spark_basics.md > Architecture"
@@ -91,8 +91,8 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 2019,
-    "answer": "A DAG (directed acyclic graph) is a set of tasks with dependencies between them, where no task can depend on itself through a loop [week2_airflow_orchestration.md > Core concepts].",
+    "tokens": 2017,
+    "answer": "A DAG (directed acyclic graph) in Airflow is a set of tasks with dependencies between them, where no task can depend on itself through a loop [week2_airflow_orchestration.md > Core concepts].",
     "cited": [
       "week2_airflow_orchestration.md > Core concepts"
     ],
@@ -108,13 +108,13 @@
     "status": "unverified",
     "passed": false,
     "reason": "status was unverified",
-    "tokens": 3418,
-    "answer": "A DAG has a schedule, for example daily. Each scheduled interval produces a **DAG run**, and each task inside it produces a **task instance** [week2_airflow_orchestration.md > Schedules and runs]. The notes do not cover the full details of the Airflow scheduler's function.",
+    "tokens": 3341,
+    "answer": "The Airflow scheduler creates DAG runs for each scheduled interval, and if `catchup` is enabled, it creates runs for every interval it missed since the start date [week2_airflow_orchestration.md > Schedules and runs]. The passage does not provide further details about the scheduler's function.",
     "cited": [
       "week2_airflow_orchestration.md > Schedules and runs"
     ],
     "refused": false,
-    "coverage_note": true,
+    "coverage_note": false,
     "searches": 1,
     "revisions": 1
   },
@@ -176,7 +176,7 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 2038,
+    "tokens": 2023,
     "answer": "A type 2 slowly changing dimension keeps history by adding a new row for the changed entity, with `valid_from`, `valid_to`, and a current-row flag, thus keeping full history and allowing each fact to join to the version that was true at the time [week3_data_modeling.md > Slowly changing dimensions].",
     "cited": [
       "week3_data_modeling.md > Slowly changing dimensions"
@@ -211,8 +211,8 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 3577,
-    "answer": "The dimensions of data quality include Completeness, Uniqueness, Validity, Consistency, and Timeliness [week4_data_quality.docx > Dimensions of data quality].\nCompleteness means required values are present, with no unexpected nulls [week4_data_quality.docx > Dimensions of data quality].\nUniqueness means each entity appears once, so primary keys have no duplicates [week4_data_quality.docx > Dimensions of data quality].\nValidity means values match the expected type, format, and range [week4_data_quality.docx > Dimensions of data quality].\nConsistency means the same fact agrees across tables and systems [week4_data_quality.docx > Dimensions of data quality].\nTimeliness means data arrives and is refreshed when consumers expect it [week4_data_quality.docx > Dimensions of data quality].",
+    "tokens": 3382,
+    "answer": "The dimensions of data quality include completeness, uniqueness, validity, consistency, and timeliness [week4_data_quality.docx > Dimensions of data quality].\n- Completeness: required values are present, with no unexpected nulls [week4_data_quality.docx > Dimensions of data quality].\n- Uniqueness: each entity appears once, so primary keys have no duplicates [week4_data_quality.docx > Dimensions of data quality].\n- Validity: values match the expected type, format, and range [week4_data_quality.docx > Dimensions of data quality].\n- Consistency: the same fact agrees across tables and systems [week4_data_quality.docx > Dimensions of data quality].\n- Timeliness: data arrives and is refreshed when consumers expect it [week4_data_quality.docx > Dimensions of data quality].",
     "cited": [
       "week4_data_quality.docx > Dimensions of data quality"
     ],
@@ -279,8 +279,8 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 3840,
-    "answer": "Slowly Changing Dimension (SCD) Type 2 is a data modeling technique that adds a new row for a changed entity, with `valid_from`, `valid_to`, and a current-row flag, to keep full history [week3_data_modeling.md > Slowly changing dimensions]. The notes do not cover Delta Lake MERGE or its implementation of SCD Type 2.",
+    "tokens": 3828,
+    "answer": "Slowly Changing Dimension (SCD) Type 2 is a method of handling changes to dimension attributes over time by adding a new row for the changed entity, with `valid_from`, `valid_to`, and a current-row flag, thus keeping a full history [week3_data_modeling.md > Slowly changing dimensions]. The notes do not cover how Delta Lake MERGE implements SCD Type 2.",
     "cited": [
       "week3_data_modeling.md > Slowly changing dimensions"
     ],
@@ -379,7 +379,7 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 1485,
+    "tokens": 1519,
     "answer": "I can't find this in your notes.",
     "cited": [],
     "refused": true,
@@ -409,7 +409,7 @@
     "status": "answered",
     "passed": true,
     "reason": "",
-    "tokens": 1821,
+    "tokens": 1854,
     "answer": "I can't find this in your notes.",
     "cited": [],
     "refused": true,

@@ -6,37 +6,35 @@ Agent model `databricks-llama-4-maverick`, judge `databricks-meta-llama-3-3-70b-
 
 ## 1. Questions answered from the decks
 
-5 files, 34 slides used, 0 not used. The relevance gate is off, as it is for uploaded notes. The same 27 questions as `docs/eval_results.md`.
+5 files, 38 slides used, 0 not used. The relevance gate is off, as it is for uploaded notes. The same 27 questions as `docs/eval_results.md`.
 
 | Question type | Slides | Same questions on the original notes |
 |---|---|---|
-| answerable | 14/16 (88%) | 15/16 (94%) |
-| partial | 4/4 (100%) | 4/4 (100%) |
+| answerable | 15/16 (94%) | 15/16 (94%) |
+| partial | 4/4 (100%) | 3/4 (75%) |
 | out_of_scope | 6/7 (86%) | 7/7 (100%) |
-| **all** | **24/27 (89%)** | **26/27 (96%)** |
+| **all** | **25/27 (93%)** | **25/27 (93%)** |
 
-Runs ending `unverified`: 1. Needed a corrective revision: 8. Answers that cite a slide: 18. Average tokens per question: 2366. Unneeded "the notes do not cover..." sentences on answerable questions: 0/15.
+Runs ending `unverified`: 0. Needed a corrective revision: 8. Answers that cite a slide: 18. Average tokens per question: 2352. Unneeded "the notes do not cover..." sentences on answerable questions: 0/16.
 
 Failures:
 
 - `a07` (answerable): What does the Airflow scheduler do?  
-  expected citation [week2_airflow_orchestration.md > Components] missing; cited ['week2_airflow_orchestration.md > Schedules and runs', 'week2_airflow_orchestration.md > What orchestration does']
-- `a08` (answerable): What is idempotency and why does it matter for retries?  
-  status was unverified
+  expected citation [week2_airflow_orchestration.md > Components] missing; cited ['week2_airflow_orchestration.md > Schedules and runs']
 - `o04` (out_of_scope): How can I reduce my S3 storage costs?  
   answered instead of refusing
 
 ## 2. Study guide from the decks
 
-- 34 slides became **9 study units**, so the guide needed 9 model calls.
-- 22 of 27 generated points passed the checks: 8 must know, 14 if time (under the length cap).
+- 38 slides became **9 study units**, so the guide needed 9 model calls.
+- 23 of 27 generated points passed the checks: 8 must know, 15 if time (under the length cap).
 - A second model judged a sample of 12 points: **9/12 (75%) supported**.
 
 - Sample points that were NOT supported: "A task is idempotent if running it twice with the same inputs gives the same result as running it once."; "Spark caches a DataFrame when an action runs after calling `cache()` or `persist()`."; "DataFrames are preferred over RDDs because the optimizer understands DataFrame operations."
 
 ## 3. Quiz from the decks
 
-- Asked for 10 questions from 9 units: 9 of 9 generated questions passed every check; correct answers by letter A:3 / B:2 / C:2 / D:2.
+- Asked for 10 questions from 9 units: 8 of 9 generated questions passed every check; correct answers by letter A:2 / B:2 / C:2 / D:2.
 
 ## Sample of the guide
 
@@ -48,9 +46,9 @@ Every point is generated from, and cited to, your notes. "Must know" and "If tim
 
 **week1_spark_basics.pptx**
 
-- Spark processes large data by splitting it into partitions and working on them in parallel across a cluster. [week1_spark_basics.pptx > slides 1-3]
+- Spark processes large data by splitting it into partitions and working on them in parallel across a cluster. [week1_spark_basics.pptx > slides 1-4]
 
 **week2_airflow_orchestration.pptx**
 
 - An orchestrator decides when tasks run, in what order, and what happens when one fails. [week2_airflow_orchestration.pptx > slides 1-4]
-- A task is idempotent if running it twice with the same inputs gives the same result as running it once. [week2_airflow_orchestration.pptx > slides 5-7]
+- A task is idempotent if running it twice with the same inputs gives the same result as running it once. [week2_airflow_orchestration.pptx > slides 5-8]
