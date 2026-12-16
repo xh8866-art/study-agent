@@ -28,7 +28,7 @@ from chunker import Chunk
 from guard import check_output, scan
 from quiz import MIN_CHUNK_WORDS, MIN_EVIDENCE_WORDS, REFERS_TO_SOURCE, parse_quiz_json
 from tools import MIN_SCORE, _defuse
-from verify import normalize
+from verify import STOPWORDS, WORD, normalize, novel_share, terms as _terms  # noqa: F401 (re-exported)
 
 MUST_PER_CHUNK = 1   # a guide where everything is "must know" has no tiers
 MUST_PER_CHUNK_TOPIC = 2   # a topic like "X vs Y" can need both halves from one section
@@ -58,15 +58,6 @@ Rules:
 - "evidence" must be an exact quote of 4 to 30 words copied word for word from the passage that supports the point.
 - Never write "the passage", "the text" or "the notes" in a point."""
 
-WORD = re.compile(r"[a-z0-9]+")
-STOPWORDS = frozenset("""
-about above after again also another because been before being between both can could
-does each else even every from have having here however into just like made make many
-more most much must only other over same should since some such than that their them
-then there these they this those through under until upon used uses using very want
-were what when where which while will with within without would your you are and the
-for not but all any may one two its has had how why who per via
-""".split())
 
 
 @dataclass
@@ -85,19 +76,6 @@ class GuideResult:
     @property
     def attempted(self) -> int:
         return len(self.items) + len(self.rejected)
-
-
-def _terms(text: str) -> set[str]:
-    """Content words, reduced to a 5-letter prefix so plurals and endings match."""
-    return {w[:5] for w in WORD.findall(text.lower()) if len(w) >= 4 and w not in STOPWORDS}
-
-
-def novel_share(point: str, passage: str) -> float:
-    """Share of the point's content words that never occur in the passage."""
-    terms = _terms(point)
-    if not terms:
-        return 0.0
-    return len(terms - _terms(passage)) / len(terms)
 
 
 def near_duplicate(point: str, earlier: list[set[str]]) -> bool:

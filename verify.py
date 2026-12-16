@@ -119,3 +119,29 @@ def drop_unjustified_coverage(answer: str, question: str, retrieved: dict[str, d
     if not kept or not any(not COVERAGE.match(s) for s in split_sentences(kept)):
         return answer, []          # only coverage notes: leave as is
     return kept, dropped
+
+
+# --- shared wording checks (study guide and quiz) ---------------------------------------------
+
+WORD = re.compile(r"[a-z0-9]+")
+STOPWORDS = frozenset("""
+about above after again also another because been before being between both can could
+does each else even every from have having here however into just like made make many
+more most much must only other over same should since some such than that their them
+then there these they this those through under until upon used uses using very want
+were what when where which while will with within without would your you are and the
+for not but all any may one two its has had how why who per via
+""".split())
+
+
+def terms(text: str) -> set[str]:
+    """Content words, reduced to a 5-letter prefix so plurals and endings match."""
+    return {w[:5] for w in WORD.findall(text.lower()) if len(w) >= 4 and w not in STOPWORDS}
+
+
+def novel_share(point: str, passage: str) -> float:
+    """Share of the point's content words that never occur in the passage."""
+    wanted = terms(point)
+    if not wanted:
+        return 0.0
+    return len(wanted - terms(passage)) / len(wanted)
