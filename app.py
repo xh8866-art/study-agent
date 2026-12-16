@@ -116,6 +116,7 @@ blockquote { border-left: 3px solid rgba(128,128,128,.45) !important; opacity: .
 /* inputs, uploader, expanders: one radius and one soft border */
 [data-baseweb="input"], [data-baseweb="textarea"], [data-baseweb="select"] > div { border-radius: .7rem !important; border-color: rgba(128,128,128,.3) !important; }
 [data-testid="stFileUploaderDropzone"] { border: 1px dashed rgba(128,128,128,.45); border-radius: 1rem; background: transparent; }
+[data-testid="stFileUploaderDropzoneInstructions"] span { white-space: normal; overflow: visible; text-overflow: clip; }   /* show every file type */
 [data-testid="stExpander"] details { border-radius: .8rem; border-color: rgba(128,128,128,.24); }
 [data-testid="stAlert"] { border-radius: .8rem; }
 
