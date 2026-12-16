@@ -45,12 +45,11 @@ VIEW_KEYS = {"Ask": "view-ask", "Study guide": "view-guide", "Quiz": "view-quiz"
 STYLE = """
 <style>
 /* One block of CSS, grouped by area. Colours are translucent greys or theme variables so light and dark both work. */
-:root { --accent: #0F766E; }
-@media (prefers-color-scheme: dark) { :root { --accent: #2DD4BF; } }   /* same teal as config.toml, per scheme */
+:root { --accent: #14B8A6; }   /* one mid teal that reads on both backgrounds: the menu's theme switch does not rerun the script */
 .block-container { max-width: 860px; padding-top: 3rem; padding-bottom: 4rem; }
 .stApp { line-height: 1.65; }
 h1, h2, h3, h4 { letter-spacing: -.015em; }
-[data-testid="stDeployButton"], .stAppDeployButton, [data-testid="stToolbarActions"], [data-testid="stMainMenu"], #MainMenu, footer { display: none !important; }   /* not stToolbar: it holds the button that reopens the sidebar */
+[data-testid="stDeployButton"], .stAppDeployButton, [data-testid="stToolbarActions"], footer { display: none !important; }   /* not stToolbar: it holds the button that reopens the sidebar */
 
 /* header: name, one line, hairline */
 .app-header { display: flex; align-items: baseline; gap: .9rem; flex-wrap: wrap;
@@ -66,7 +65,7 @@ h1, h2, h3, h4 { letter-spacing: -.015em; }
     background: transparent !important; box-shadow: none !important; opacity: .6; border-bottom: 2px solid transparent !important;
     margin-bottom: -1px; transition: opacity .15s, border-color .15s; }
 [data-testid="stButtonGroup"] button:hover { opacity: 1; }
-[data-testid="stButtonGroup"] button[aria-checked="true"] { opacity: 1; color: var(--accent) !important; border-bottom-color: var(--accent) !important; }
+[data-testid="stButtonGroup"] button[aria-checked="true"] { opacity: 1; font-weight: 700; border-bottom-color: var(--accent) !important; }
 
 /* chat: the question is a quiet pill, the answer is a card */
 [data-testid="stChatMessageAvatarUser"], [data-testid="stChatMessageAvatarAssistant"] { display: none; }
