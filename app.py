@@ -45,6 +45,8 @@ VIEW_KEYS = {"Ask": "view-ask", "Study guide": "view-guide", "Quiz": "view-quiz"
 STYLE = """
 <style>
 /* One block of CSS, grouped by area. Colours are translucent greys or theme variables so light and dark both work. */
+:root { --accent: #0F766E; }
+@media (prefers-color-scheme: dark) { :root { --accent: #2DD4BF; } }   /* same teal as config.toml, per scheme */
 .block-container { max-width: 860px; padding-top: 3rem; padding-bottom: 4rem; }
 .stApp { line-height: 1.65; }
 h1, h2, h3, h4 { letter-spacing: -.015em; }
@@ -52,13 +54,19 @@ h1, h2, h3, h4 { letter-spacing: -.015em; }
 
 /* header: name, one line, hairline */
 .app-header { display: flex; align-items: baseline; gap: .9rem; flex-wrap: wrap;
-              padding-bottom: 1rem; margin-bottom: 1.1rem; border-bottom: 1px solid rgba(128,128,128,.22); }
+              padding-bottom: .6rem; margin-bottom: .4rem; }
 .app-title { font-size: 1.45rem; font-weight: 750; letter-spacing: -.025em; }
+.app-title::before { content: ""; display: inline-block; width: .62rem; height: .62rem; border-radius: .18rem;
+                     background: var(--accent); margin-right: .6rem; vertical-align: .12rem; }
 .app-sub { opacity: .6; font-size: .93rem; }
 
-/* view switcher */
-[data-testid="stButtonGroup"] { margin-bottom: .6rem; }
-[data-testid="stButtonGroup"] button { padding: .4rem 1.3rem; font-weight: 600; border-radius: 999px !important; }
+/* view switcher: underlined tabs */
+[data-testid="stButtonGroup"] { margin-bottom: .8rem; border-bottom: 1px solid rgba(128,128,128,.22); gap: .2rem; }
+[data-testid="stButtonGroup"] button { padding: .5rem 1.1rem; font-weight: 600; border: none !important; border-radius: 0 !important;
+    background: transparent !important; box-shadow: none !important; opacity: .6; border-bottom: 2px solid transparent !important;
+    margin-bottom: -1px; transition: opacity .15s, border-color .15s; }
+[data-testid="stButtonGroup"] button:hover { opacity: 1; }
+[data-testid="stButtonGroup"] button[aria-checked="true"] { opacity: 1; color: var(--accent) !important; border-bottom-color: var(--accent) !important; }
 
 /* chat: the question is a quiet pill, the answer is a card */
 [data-testid="stChatMessageAvatarUser"], [data-testid="stChatMessageAvatarAssistant"] { display: none; }
@@ -67,11 +75,13 @@ h1, h2, h3, h4 { letter-spacing: -.015em; }
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) p { font-size: 1.12rem; font-weight: 650; letter-spacing: -.01em; }
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) > div:last-child {
     border: 1px solid rgba(128,128,128,.24); border-radius: 1rem; padding: 1.1rem 1.3rem 1rem;
-    background: rgba(128,128,128,.045); box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+    background: rgba(128,128,128,.045); box-shadow: 0 1px 2px rgba(0,0,0,.04); animation: rise .25s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 [data-testid="stChatMessage"] [data-testid="stExpander"] { margin-top: .7rem; }
 
 /* chat box */
-[data-testid="stChatInput"] { border-radius: 1rem; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+[data-testid="stChatInput"] { border-radius: 1rem; box-shadow: 0 2px 12px rgba(0,0,0,.08); transition: box-shadow .15s, border-color .15s; }
+[data-testid="stChatInput"]:focus-within { border-color: var(--accent); box-shadow: 0 2px 16px rgba(0,0,0,.12); }
 
 /* sources: numbered chips, each source once */
 .sources-label { font-size: .72rem; letter-spacing: .09em; text-transform: uppercase; opacity: .55; margin: 1.1rem 0 .4rem; font-weight: 600; }
@@ -86,11 +96,11 @@ h1, h2, h3, h4 { letter-spacing: -.015em; }
 .hero-sub { opacity: .62; margin-bottom: 1.3rem; }
 .stats { display: flex; gap: .7rem; flex-wrap: wrap; margin-bottom: 1.6rem; }
 .stat { border: 1px solid rgba(128,128,128,.24); border-radius: .85rem; padding: .6rem 1rem; min-width: 7.5rem; }
-.stat b { display: block; font-size: 1.35rem; letter-spacing: -.02em; }
+.stat b { display: block; font-size: 1.35rem; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .stat span { opacity: .6; font-size: .8rem; text-transform: uppercase; letter-spacing: .07em; }
 [class*="st-key-example"] button { min-height: 5rem; text-align: left; justify-content: flex-start; border-radius: .9rem;
-                                   padding: .8rem 1rem; border: 1px solid rgba(128,128,128,.28); background: transparent; }
-[class*="st-key-example"] button:hover { border-color: var(--primary-color, #0F766E); }
+                                   padding: .8rem 1rem; border: 1px solid rgba(128,128,128,.28); background: transparent; transition: transform .15s, border-color .15s; }
+[class*="st-key-example"] button:hover { border-color: var(--accent); transform: translateY(-1px); }
 [class*="st-key-example"] button p { white-space: normal; text-align: left; font-weight: 500; }
 
 /* study guide and quiz */
@@ -100,7 +110,12 @@ h1, h2, h3, h4 { letter-spacing: -.015em; }
 blockquote { border-left: 3px solid rgba(128,128,128,.45) !important; opacity: .85; }
 .stButton > button, .stDownloadButton > button { font-weight: 600; border-radius: .7rem; }
 
-/* sidebar */
+/* guide tiers: an accent edge tells "must know" from "if time" */
+.st-key-tier-0 { border-left: 3px solid var(--accent); border-radius: 1rem; }
+.st-key-tier-1 { border-left: 3px solid rgba(128,128,128,.45); border-radius: 1rem; }
+
+/* sidebar: quiet section labels */
+[data-testid="stSidebar"] h2 { font-size: .74rem !important; letter-spacing: .1em; text-transform: uppercase; opacity: .6; font-weight: 650; }
 [data-testid="stSidebar"] [data-testid="stCaptionContainer"] { overflow-wrap: break-word; line-height: 1.35; }
 [data-testid="stSidebar"] .stDownloadButton button { border: none; background: transparent; padding: .1rem .3rem; min-height: 1.8rem; }
 .foot { opacity: .5; font-size: .8rem; text-align: center; margin: 1rem 0 .5rem; }
@@ -376,8 +391,8 @@ def guide_tab(ws, model, missing) -> None:
             c1.metric("Must know", m["must"])
             c2.metric("If time", m["later"])
             c3.metric("Passed the checks", f"{m['passed']} / {m['attempted']}")
-            for heading, body in tiers.items():
-                with st.container(border=True):
+            for k, (heading, body) in enumerate(tiers.items()):
+                with st.container(border=True, key=f"tier-{k}"):
                     st.markdown(f"#### {':material/priority_high:' if heading == 'Must know' else ':material/schedule:'} {heading}")
                     st.markdown(body)
             if sources:
