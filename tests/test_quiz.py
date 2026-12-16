@@ -413,3 +413,15 @@ def test_kinds_that_fail_the_checks_more_often_get_more_spare_passages():
     sizes = {k: len(quiz.pick_chunks(chunks, 10, k)) for k in quiz.SPARE}
     assert sizes == {"single": 13, "multi": 17, "short": 15, "mixed": 16}
     assert len(quiz.pick_chunks(chunks, 10)) == 13           # the default is multiple choice
+
+
+def test_a_seeded_pick_avoids_used_passages_and_starts_over_when_none_are_left():
+    chunks = [Chunk(f"a.md#c{i}-0", "a.md", f"C{i}", CHUNK.text) for i in range(40)]
+    first = quiz.pick_chunks(chunks, 5, "single")
+    used = {c.id for c in first}
+    second = quiz.pick_chunks(chunks, 5, "single", avoid=used, seed=1)
+    assert len(second) == len(first) and not used & {c.id for c in second}
+    assert [c.id for c in second] == sorted((c.id for c in second), key=lambda i: int(i.split("#c")[1].split("-")[0]))
+    assert quiz.pick_chunks(chunks, 5, "single", avoid=used, seed=1) == second       # same seed, same pick
+    everything = {c.id for c in chunks}
+    assert len(quiz.pick_chunks(chunks, 5, "single", avoid=everything, seed=2)) == len(first)   # pool resets

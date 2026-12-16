@@ -83,7 +83,7 @@ Writes a practice quiz to `docs/sample_quiz.md` (prints it instead with `--notes
 ```bash
 python -m pytest
 ```
-Runs the 438 tests. They use a scripted fake model, so they need no network or credentials, which makes this a quick way to check the install worked.
+Runs the 440 tests. They use a scripted fake model, so they need no network or credentials, which makes this a quick way to check the install worked.
 
 With the sample notes, the guide and quiz commands overwrite the sample files in `docs/`, so `git status` will show them as changed. The weak-match refusal is off for `--notes` folders, because its threshold was tuned on the sample notes.
 

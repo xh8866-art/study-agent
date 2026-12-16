@@ -483,6 +483,17 @@ def show_result(item: dict, i: int, version: int, state: dict) -> tuple[float, b
         return float(right), True
 
 
+def pick_for_round(pool, n: int, kind: str, settings: tuple) -> list:
+    """First quiz for these settings: the usual even spread. Each repeat press: new random passages, avoiding
+    the ones already used, so "Make a quiz" again gives different questions instead of a cached copy."""
+    seen = st.session_state.setdefault("quiz_seen", {})
+    used = seen.setdefault(settings, set())
+    rounds = st.session_state["quiz_rounds"] = st.session_state.get("quiz_rounds", 0) + 1
+    picked = quiz.pick_chunks(pool, n, kind, avoid=used, seed=rounds if used else None)
+    used.update(c.id for c in picked)
+    return picked
+
+
 def quiz_tab(ws, model, missing) -> None:
     st.write("Practice questions written from your notes. Every answer comes with the quote that proves it.")
     n = st.slider("Number of questions", 3, 10, 5, key="quiz_n")
@@ -499,8 +510,9 @@ def quiz_tab(ws, model, missing) -> None:
         else:
             bar = st.progress(0.0, text="Writing questions...")
             try:
+                picked = pick_for_round(pool, n, KIND_BY_LABEL[label], (str(ws.db_path), topic.strip(), label, n))
                 res = quiz.generate_quiz(
-                    quiz.pick_chunks(pool, n, KIND_BY_LABEL[label]), per_chunk=1, model=model,
+                    picked, per_chunk=1, model=model,
                     kind=KIND_BY_LABEL[label],
                     progress=lambda d, t: bar.progress(d / max(t, 1), text=f"Passage {d} of {t}"))
             except Exception as err:  # noqa: BLE001

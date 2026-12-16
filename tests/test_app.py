@@ -240,6 +240,16 @@ def make_quiz(at, kind_label, n=3):
     return at.session_state["quiz"]
 
 
+def test_pressing_make_a_quiz_again_asks_about_new_passages(monkeypatch):
+    install(monkeypatch, content_fake)
+    at = new_app()
+    first = {i["evidence"] if "evidence" in i else i["question"] for i in make_quiz(at, "Multiple choice (one answer)", n=3)["items"]}
+    at.button(key="quiz_go").click().run()
+    assert not at.exception, at.exception
+    second = {i["evidence"] if "evidence" in i else i["question"] for i in at.session_state["quiz"]["items"]}
+    assert first and second and not first & second
+
+
 def test_the_quiz_offers_every_question_type_and_explains_the_topic_box(monkeypatch):
     install(monkeypatch, content_fake)
     at = new_app()
