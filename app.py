@@ -234,28 +234,43 @@ def show_answer(res) -> None:
             st.text(chunk["text"])
 
 
+def suggested_questions(ws, n: int = 3) -> list[str]:
+    """Starter questions for uploaded notes, built from their own section titles (no model call).
+    Slides and pages have no title ("page 3"), so those fall back to the file name."""
+    per_file: dict[str, list[str]] = {}
+    for c in ws.chunks:
+        if not re.match(r"(?i)(page|slide|section)\b", c.location):
+            per_file.setdefault(c.source, []).append(c.location)
+    out: list[str] = []
+    for round_ in range(3):
+        for name in ws.sources:
+            titles = per_file.get(name, [])
+            if round_ < len(titles) and len(out) < n:
+                out.append(f"What do my notes say about {titles[round_].rstrip('.:')}?")
+    for name in ws.sources:
+        if len(out) < n:
+            out.append(f"What are the key points in {name}?")
+    return list(dict.fromkeys(out))[:n]
+
+
 def ask_tab(ws, model, missing, min_score, question: str | None) -> None:
     """`question` comes from the chat box, which main() places at page level so it stays pinned to the bottom."""
     history = st.session_state.setdefault("history", [])
     intro = st.empty()
     if not history:
         with intro.container():
-            if st.session_state.get("source", "").startswith("Sample"):
-                files = len(ws.sources)
-                st.markdown('<div class="hero-title">What do you want to know?</div>'
-                            '<div class="hero-sub">Answers come only from your notes, each one cited and checked by code.</div>'
-                            f'<div class="stats"><div class="stat"><b>{files}</b><span>files</span></div>'
-                            f'<div class="stat"><b>{len(ws.chunks)}</b><span>sections</span></div>'
-                            f'<div class="stat"><b>{len(ws.not_used)}</b><span>not used</span></div></div>',
-                            unsafe_allow_html=True)
-                cols = st.columns(len(EXAMPLE_QUESTIONS))
-                for i, (col, example) in enumerate(zip(cols, EXAMPLE_QUESTIONS)):
-                    if col.button(example, key=f"example{i}", disabled=bool(missing), use_container_width=True):
-                        question = example
-            else:
-                st.markdown('<div class="hero-title">What do you want to know?</div>'
-                            '<div class="hero-sub">Ask in the box at the bottom. Answers cite the file and the slide or section they came from.</div>',
-                            unsafe_allow_html=True)
+            st.markdown('<div class="hero-title">What do you want to know?</div>'
+                        '<div class="hero-sub">Answers come only from your notes, each one cited and checked by code.</div>'
+                        f'<div class="stats"><div class="stat"><b>{len(ws.sources)}</b><span>files</span></div>'
+                        f'<div class="stat"><b>{len(ws.chunks)}</b><span>sections</span></div>'
+                        f'<div class="stat"><b>{len(ws.not_used)}</b><span>not used</span></div></div>',
+                        unsafe_allow_html=True)
+            examples = (EXAMPLE_QUESTIONS if st.session_state.get("source", "").startswith("Sample")
+                        else suggested_questions(ws))
+            cols = st.columns(max(len(examples), 1))
+            for i, (col, example) in enumerate(zip(cols, examples)):
+                if col.button(example, key=f"example{i}", disabled=bool(missing), use_container_width=True):
+                    question = example
     for item in history:
         with st.chat_message("user"):
             st.write(item["question"])

@@ -149,6 +149,18 @@ def test_the_weak_match_gate_defaults_on_for_sample_notes_and_off_for_uploads():
     assert at.sidebar.checkbox(key="gate-My own notes").value is False
 
 
+def test_uploaded_notes_get_the_same_home_screen_with_starter_questions_from_their_titles():
+    at = new_app()
+    from workspace import build_workspace
+    at.session_state["upload_ws"] = build_workspace("sample_notes")
+    at.sidebar.radio(key="source").set_value("My own notes").run()
+    assert not at.exception, at.exception
+    assert any('class="stats"' in m.value for m in at.markdown)
+    labels = [b.label for b in at.button if b.key and b.key.startswith("example")]
+    assert len(labels) == 3 and all(l.startswith("What do my notes say about ") for l in labels)
+    assert len(set(labels)) == 3
+
+
 def test_study_guide_tab_builds_a_cited_guide(monkeypatch):
     install(monkeypatch, content_fake)
     at = new_app()
