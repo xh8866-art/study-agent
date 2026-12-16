@@ -113,11 +113,21 @@ blockquote { border-left: 3px solid rgba(128,128,128,.45) !important; opacity: .
 .st-key-tier-0 { border-left: 3px solid var(--accent); border-radius: 1rem; }
 .st-key-tier-1 { border-left: 3px solid rgba(128,128,128,.45); border-radius: 1rem; }
 
+/* menu: keep only the theme switch */
+[data-testid="stMainMenuItem-rerun"], [data-testid="stMainMenuItem-autoRerun"], [data-testid="stMainMenuItem-clearCache"],
+[data-testid="stMainMenuItem-print"], [data-testid="stMainMenuItem-recordScreencast"], [data-testid="stMainMenuDivider"] { display: none !important; }
+
+/* inputs, uploader, expanders: one radius and one soft border */
+[data-baseweb="input"], [data-baseweb="textarea"], [data-baseweb="select"] > div { border-radius: .7rem !important; border-color: rgba(128,128,128,.3) !important; }
+[data-testid="stFileUploaderDropzone"] { border: 1px dashed rgba(128,128,128,.45); border-radius: 1rem; background: transparent; }
+[data-testid="stExpander"] details { border-radius: .8rem; border-color: rgba(128,128,128,.24); }
+[data-testid="stAlert"] { border-radius: .8rem; }
+
 /* sidebar: quiet section labels */
 [data-testid="stSidebar"] h2 { font-size: .74rem !important; letter-spacing: .1em; text-transform: uppercase; opacity: .6; font-weight: 650; }
-[data-testid="stSidebar"] [data-testid="stCaptionContainer"] { overflow-wrap: break-word; line-height: 1.35; }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] { overflow-wrap: break-word; line-height: 1.35; font-size: .8rem; }
 [data-testid="stSidebar"] .stDownloadButton button { border: none; background: transparent; padding: .1rem .3rem; min-height: 1.8rem; }
-.foot { opacity: .5; font-size: .8rem; text-align: center; margin: 1rem 0 .5rem; }
+.foot { opacity: .5; font-size: .75rem; text-align: center; margin: 1rem 0 .5rem; }
 </style>
 """
 

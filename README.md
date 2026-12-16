@@ -232,4 +232,4 @@ To re-run the evals yourself: `python evals.py` and `python attacks.py` (roughly
 
 ## License
 
-[MIT](LICENSE). The sample notes are fictional and included for demonstration.
+[MIT](LICENSE). The sample notes are fictional and included for demonstration. The interface uses the [Inter](https://github.com/rsms/inter) typeface (SIL Open Font License 1.1), bundled in `static/` so the app loads no fonts from outside servers.

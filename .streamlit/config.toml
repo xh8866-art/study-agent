@@ -1,15 +1,38 @@
 # Upload limit per file, in MB (matches MAX_FILE_BYTES in workspace.py).
 [server]
 maxUploadSize = 50
+# Serves static/ at /app/static, which holds the bundled font below.
+enableStaticServing = true
 
 # Look and feel. No "base" is set, so the app follows the reader's light or dark preference.
-# System fonts only: nothing is fetched from a font host, so the app makes no third-party requests.
+# The font is bundled in static/ (Inter, SIL OFL), so nothing is fetched from a font host and the app makes no
+# third-party requests.
 [theme]
-font = "sans-serif"
+font = "Inter, sans-serif"
 codeFont = "monospace"
 baseRadius = "0.6rem"
 buttonRadius = "0.6rem"
 showSidebarBorder = true
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/Inter-Regular.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/Inter-Medium.woff2"
+weight = 500
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/Inter-SemiBold.woff2"
+weight = 600
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/Inter-Bold.woff2"
+weight = 700
 
 [theme.light]
 primaryColor = "#0F766E"
