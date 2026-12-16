@@ -5,9 +5,11 @@
 Everything shown is cited to the notes. The same code paths as the command-line
 tools: agent.run, study_guide.generate_guide, quiz.generate_quiz.
 """
+import html
 import os
 import re
 from collections import Counter
+from pathlib import Path
 
 import streamlit as st
 
@@ -42,30 +44,65 @@ VIEW_KEYS = {"Ask": "view-ask", "Study guide": "view-guide", "Quiz": "view-quiz"
 # follows whichever theme is active.
 STYLE = """
 <style>
-.block-container { max-width: 960px; padding-top: 3rem; padding-bottom: 6rem; }
+/* One block of CSS, grouped by area. Colours are translucent greys or theme variables so light and dark both work. */
+.block-container { max-width: 860px; padding-top: 3rem; padding-bottom: 4rem; }
+.stApp { line-height: 1.65; }
+h1, h2, h3, h4 { letter-spacing: -.015em; }
 [data-testid="stDeployButton"], .stAppDeployButton, [data-testid="stToolbar"], #MainMenu, footer { display: none !important; }
 
-/* quiet header: name and one line, over a hairline */
-.app-header { display: flex; align-items: baseline; gap: .8rem; flex-wrap: wrap;
-              padding-bottom: .8rem; margin-bottom: .9rem; border-bottom: 1px solid rgba(128,128,128,.25); }
-.app-title { font-size: 1.3rem; font-weight: 700; letter-spacing: -.01em; }
-.app-sub { opacity: .62; font-size: .92rem; }
+/* header: name, one line, hairline */
+.app-header { display: flex; align-items: baseline; gap: .9rem; flex-wrap: wrap;
+              padding-bottom: 1rem; margin-bottom: 1.1rem; border-bottom: 1px solid rgba(128,128,128,.22); }
+.app-title { font-size: 1.45rem; font-weight: 750; letter-spacing: -.025em; }
+.app-sub { opacity: .6; font-size: .93rem; }
 
-/* the view switcher reads as tabs, not as a button group */
-[data-testid="stButtonGroup"] { margin-bottom: .4rem; }
-[data-testid="stButtonGroup"] button { padding: .35rem 1.1rem; font-weight: 600; }
+/* view switcher */
+[data-testid="stButtonGroup"] { margin-bottom: .6rem; }
+[data-testid="stButtonGroup"] button { padding: .4rem 1.3rem; font-weight: 600; border-radius: 999px !important; }
 
-/* cards, metrics, quotes */
-[data-testid="stMetric"] { background: rgba(128,128,128,.09); border-radius: .75rem; padding: .7rem 1rem; }
+/* chat: the question is a quiet pill, the answer is a card */
+[data-testid="stChatMessageAvatarUser"], [data-testid="stChatMessageAvatarAssistant"] { display: none; }
+[data-testid="stChatMessage"] { padding: 0; background: transparent; gap: 0; }
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) { margin: 1.6rem 0 .5rem; }
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) p { font-size: 1.12rem; font-weight: 650; letter-spacing: -.01em; }
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) > div:last-child {
+    border: 1px solid rgba(128,128,128,.24); border-radius: 1rem; padding: 1.1rem 1.3rem 1rem;
+    background: rgba(128,128,128,.045); box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+[data-testid="stChatMessage"] [data-testid="stExpander"] { margin-top: .7rem; }
+
+/* chat box */
+[data-testid="stChatInput"] { border-radius: 1rem; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+
+/* sources: numbered chips, each source once */
+.sources-label { font-size: .72rem; letter-spacing: .09em; text-transform: uppercase; opacity: .55; margin: 1.1rem 0 .4rem; font-weight: 600; }
+.src { display: inline-flex; align-items: center; gap: .5rem; margin: 0 .45rem .45rem 0; padding: .28rem .7rem .28rem .35rem;
+       border: 1px solid rgba(128,128,128,.28); border-radius: 999px; font-size: .84rem; }
+.src .n { display: inline-flex; align-items: center; justify-content: center; min-width: 1.35rem; height: 1.35rem; border-radius: 999px;
+          background: rgba(128,128,128,.2); font-size: .75rem; font-weight: 700; }
+.src .sec { opacity: .65; }
+
+/* empty state */
+.hero-title { font-size: 1.9rem; font-weight: 750; letter-spacing: -.03em; line-height: 1.2; margin: .6rem 0 .3rem; }
+.hero-sub { opacity: .62; margin-bottom: 1.3rem; }
+.stats { display: flex; gap: .7rem; flex-wrap: wrap; margin-bottom: 1.6rem; }
+.stat { border: 1px solid rgba(128,128,128,.24); border-radius: .85rem; padding: .6rem 1rem; min-width: 7.5rem; }
+.stat b { display: block; font-size: 1.35rem; letter-spacing: -.02em; }
+.stat span { opacity: .6; font-size: .8rem; text-transform: uppercase; letter-spacing: .07em; }
+[class*="st-key-example"] button { min-height: 5rem; text-align: left; justify-content: flex-start; border-radius: .9rem;
+                                   padding: .8rem 1rem; border: 1px solid rgba(128,128,128,.28); background: transparent; }
+[class*="st-key-example"] button:hover { border-color: var(--primary-color, #0F766E); }
+[class*="st-key-example"] button p { white-space: normal; text-align: left; font-weight: 500; }
+
+/* study guide and quiz */
+[data-testid="stMetric"] { background: rgba(128,128,128,.07); border: 1px solid rgba(128,128,128,.18); border-radius: .85rem; padding: .8rem 1.1rem; }
 [data-testid="stMetricLabel"] { opacity: .7; }
-blockquote { border-left: 3px solid rgba(128,128,128,.5) !important; opacity: .85; }
-[class*="st-key-example"] button { min-height: 3.6rem; }
-[class*="st-key-example"] button p { white-space: normal; }
-.stButton > button, .stDownloadButton > button { font-weight: 600; }
+[data-testid="stVerticalBlockBorderWrapper"] { border-radius: 1rem; }
+blockquote { border-left: 3px solid rgba(128,128,128,.45) !important; opacity: .85; }
+.stButton > button, .stDownloadButton > button { font-weight: 600; border-radius: .7rem; }
 
-/* answer furniture */
-.sources-label { font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; opacity: .55; margin: .9rem 0 .2rem; }
-.foot { opacity: .5; font-size: .8rem; text-align: center; margin: 2rem 0 .5rem; }
+/* sidebar */
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] { overflow-wrap: anywhere; }
+.foot { opacity: .5; font-size: .8rem; text-align: center; margin: 1rem 0 .5rem; }
 </style>
 """
 
@@ -74,10 +111,12 @@ def show_sources(sources: list[str]) -> None:
     """Each source once, numbered to match the markers."""
     if not sources:
         return
-    st.markdown('<div class="sources-label">Sources</div>', unsafe_allow_html=True)
+    chips = []
     for i, cite in enumerate(sources, 1):
         file, _, section = cite.partition(" > ")
-        st.markdown(f":gray-badge[{i}] :material/description: **{badge_text(file)}** \u203a {badge_text(section)}")
+        chips.append(f'<span class="src"><span class="n">{i}</span><span><b>{html.escape(file)}</b> '
+                     f'<span class="sec">\u203a {html.escape(section)}</span></span></span>')
+    st.markdown('<div class="sources-label">Sources</div>' + "".join(chips), unsafe_allow_html=True)
 
 
 def source_badges(text: str) -> None:
@@ -88,7 +127,7 @@ def source_badges(text: str) -> None:
 
 
 def header() -> None:
-    st.markdown('<div class="app-header"><span class="app-title">\U0001F4DA Study agent</span>'
+    st.markdown('<div class="app-header"><span class="app-title">Study agent</span>'
                 '<span class="app-sub">Answers cited to your own notes</span></div>', unsafe_allow_html=True)
 
 
@@ -202,13 +241,21 @@ def ask_tab(ws, model, missing, min_score, question: str | None) -> None:
     if not history:
         with intro.container():
             if st.session_state.get("source", "").startswith("Sample"):
-                st.markdown("**Try asking**")
+                files = len(ws.sources)
+                st.markdown('<div class="hero-title">What do you want to know?</div>'
+                            '<div class="hero-sub">Answers come only from your notes, each one cited and checked by code.</div>'
+                            f'<div class="stats"><div class="stat"><b>{files}</b><span>files</span></div>'
+                            f'<div class="stat"><b>{len(ws.chunks)}</b><span>sections</span></div>'
+                            f'<div class="stat"><b>{len(ws.not_used)}</b><span>not used</span></div></div>',
+                            unsafe_allow_html=True)
                 cols = st.columns(len(EXAMPLE_QUESTIONS))
                 for i, (col, example) in enumerate(zip(cols, EXAMPLE_QUESTIONS)):
                     if col.button(example, key=f"example{i}", disabled=bool(missing), use_container_width=True):
                         question = example
             else:
-                st.caption("Ask a question in the box at the bottom. Answers cite the file and the slide or section they came from.")
+                st.markdown('<div class="hero-title">What do you want to know?</div>'
+                            '<div class="hero-sub">Ask in the box at the bottom. Answers cite the file and the slide or section they came from.</div>',
+                            unsafe_allow_html=True)
     for item in history:
         with st.chat_message("user"):
             st.write(item["question"])
@@ -399,6 +446,8 @@ def quiz_tab(ws, model, missing) -> None:
         st.warning("No question passed the checks. Try again or pick a broader topic.")
         return
     version = state["version"]
+    answered = sum(1 for i, it in enumerate(state["items"]) if picked_for(it, i, version) not in (None, "", []))
+    st.progress(answered / len(state["items"]), text=f"{answered} of {len(state['items'])} answered")
     for i, item in enumerate(state["items"]):
         show_question(item, i, version)
     if st.button("Check answers", key="quiz_check", type="primary"):
@@ -425,7 +474,7 @@ def quiz_tab(ws, model, missing) -> None:
 
 
 def main() -> None:
-    st.set_page_config(page_title="Study agent", page_icon="\U0001F4DA", layout="wide")
+    st.set_page_config(page_title="Study agent", page_icon=str(Path(__file__).parent / "assets" / "favicon.png"), layout="wide")
     st.markdown(STYLE, unsafe_allow_html=True)
     header()
     ws, model, missing, min_score = sidebar()

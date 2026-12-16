@@ -4,7 +4,7 @@ Ask questions about your own lecture notes and get **cited** answers, a tiered s
 
 ![Demo: a cited answer, a refusal, a study guide and a mixed quiz with scoring](docs/demo.gif)
 
-The interface has a light and a dark theme (it follows your system), a pinned chat box, numbered source markers with each source listed once underneath, and a status badge on every answer (verified, not in your notes, not verified, withheld).
+The interface has a light and a dark theme (it follows your system), a pinned chat box, answers as cards with numbered source markers and each source listed once as a chip underneath, a home screen with note stats and example questions, a quiz progress bar, and a status badge on every answer (verified, not in your notes, not verified, withheld).
 
 It is a learning project: a small agent built from scratch to practise grounding, evaluation and prompt-injection defence. The numbers below come from small tests on a fictional course, and the [limitations](#limitations) section says where it falls short.
 

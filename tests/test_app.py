@@ -287,8 +287,9 @@ def test_citations_become_numbered_markers_with_each_source_listed_once(monkeypa
     assert not at.exception, at.exception
     text = next(m.value for m in at.markdown if ":gray-badge[1]" in m.value and "idempotent" in m.value)
     assert text.count(":gray-badge[1]") == 2 and ":gray-badge[2]" not in text and "week2" not in text
-    sources = [m.value for m in at.markdown if m.value.startswith(":gray-badge[1] :material/description:")]
-    assert sources == [":gray-badge[1] :material/description: **week2\\_airflow\\_orchestration.md** \u203a Idempotency"]
+    sources = [m.value for m in at.markdown if 'class="sources-label"' in m.value]
+    assert len(sources) == 1 and sources[0].count('class="src"') == 1
+    assert "<b>week2_airflow_orchestration.md</b>" in sources[0] and "Idempotency" in sources[0]
 
 
 def test_a_verified_answer_gets_a_green_badge_a_refusal_an_orange_one(monkeypatch):
