@@ -74,7 +74,7 @@ def test_the_app_loads_with_sample_notes_and_three_tabs():
     assert at.segmented_control(key="view").value == "Ask"
     assert re.fullmatch(r"5 file\(s\), \d+ sections", at.sidebar.caption[0].value)
     listed = [c.value for c in at.sidebar.caption[1:6]]
-    assert len(listed) == 5 and all(":material/description:" in c for c in listed)
+    assert len(listed) == 5 and all(re.search(r"\u00b7 \d+$", c) for c in listed)
     assert any("week2\\_airflow\\_orchestration.md" in c for c in listed)
 
 
@@ -159,6 +159,26 @@ def test_uploaded_notes_get_the_same_home_screen_with_starter_questions_from_the
     labels = [b.label for b in at.button if b.key and b.key.startswith("example")]
     assert len(labels) == 3 and all(l.startswith("What do my notes say about ") for l in labels)
     assert len(set(labels)) == 3
+
+
+def test_the_file_list_offers_a_text_preview_and_downloads():
+    at = new_app()
+    assert any(e.label == "Files (5)" for e in at.sidebar.expander)
+    assert len(at.get("download_button")) == 5
+    at.sidebar.selectbox(key="preview").set_value("week2_airflow_orchestration.md").run()
+    assert not at.exception, at.exception
+    assert any("Idempotency" in m.value for m in at.sidebar.markdown)
+    assert any("idempotent" in t.value.lower() for t in at.sidebar.get("text"))
+
+
+def test_uploaded_files_come_back_from_this_sessions_copy(tmp_path):
+    from workspace import build_workspace
+    at = new_app()
+    at.session_state["upload_ws"] = build_workspace("sample_notes")
+    at.session_state["upload_bytes"] = {"week1_spark_basics.md": b"x"}
+    at.sidebar.radio(key="source").set_value("My own notes").run()
+    assert not at.exception, at.exception
+    assert len(at.get("download_button")) == 1            # only the file that was actually uploaded
 
 
 def test_starter_questions_for_a_slide_deck_use_the_slide_titles(tmp_path):

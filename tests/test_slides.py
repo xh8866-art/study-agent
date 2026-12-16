@@ -179,7 +179,7 @@ def test_the_app_shows_what_was_not_used_and_builds_the_guide_from_units(monkeyp
     at.session_state["upload_ws"] = mixed_deck
     at.sidebar.radio(key="source").set_value("My own notes").run()
     assert not at.exception, at.exception
-    expander = at.sidebar.expander[0]
+    expander = next(e for e in at.sidebar.expander if "not used" in e.label)
     assert "13 slide(s) or section(s) not used" in expander.label
     shown = " ".join(str(e.value) for e in expander if hasattr(e, "value"))
     assert "lecture.pptx: 12 not used (no text, probably an image" in shown and "Pictures and diagrams are not read" in shown

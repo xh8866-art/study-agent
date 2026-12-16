@@ -101,7 +101,8 @@ blockquote { border-left: 3px solid rgba(128,128,128,.45) !important; opacity: .
 .stButton > button, .stDownloadButton > button { font-weight: 600; border-radius: .7rem; }
 
 /* sidebar */
-[data-testid="stSidebar"] [data-testid="stCaptionContainer"] { overflow-wrap: anywhere; }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] { overflow-wrap: break-word; line-height: 1.35; }
+[data-testid="stSidebar"] .stDownloadButton button { border: none; background: transparent; padding: .1rem .3rem; min-height: 1.8rem; }
 .foot { opacity: .5; font-size: .8rem; text-align: center; margin: 1rem 0 .5rem; }
 </style>
 """
@@ -140,6 +141,14 @@ def missing_credentials(model: str) -> list[str]:
     return [k for k in CREDENTIALS[llm.provider_of(model)] if not os.environ.get(k)]
 
 
+def file_bytes(name: str, is_sample: bool, stored: dict) -> bytes | None:
+    """The original file, for the download button: from the sample folder, or from this session's uploads."""
+    if is_sample:
+        path = Path(SAMPLE_FOLDER) / name
+        return path.read_bytes() if path.is_file() else None
+    return stored.get(name)
+
+
 def sidebar():
     st.sidebar.header("Notes")
     source = st.sidebar.radio("Source", ["Sample notes (fictional DS 301)", "My own notes"], key="source")
@@ -155,6 +164,8 @@ def sidebar():
             if old:
                 old.close()
             st.session_state["upload_ws"] = workspace_from_uploads([(f.name, f.getvalue()) for f in files])
+            # kept in this session only, so the file list can offer each file back for download
+            st.session_state["upload_bytes"] = {Path(f.name.replace("\\", "/")).name: f.getvalue() for f in files}
             st.session_state["history"] = []
         ws = st.session_state.get("upload_ws")
         if ws is None:
@@ -167,8 +178,23 @@ def sidebar():
         st.stop()
     sections_per_file = Counter(c.source for c in ws.chunks)
     st.sidebar.caption(f"{len(ws.sources)} file(s), {len(ws.chunks)} sections")
-    for name in ws.sources:
-        st.sidebar.caption(f":material/description: {badge_text(name)} \u00b7 {sections_per_file[name]}")
+    stored = st.session_state.get("upload_bytes", {}) if not source.startswith("Sample") else {}
+    with st.sidebar.expander(f"Files ({len(ws.sources)})", expanded=len(ws.sources) <= 5):
+        for n, name in enumerate(ws.sources):
+            data = file_bytes(name, source.startswith("Sample"), stored)
+            left, right = st.columns([8, 1], vertical_alignment="center", gap="small")
+            left.caption(f"{badge_text(name)} \u00b7 {sections_per_file[name]}")
+            if data is not None:
+                right.download_button("", data, file_name=name, key=f"dl{n}", icon=":material/download:",
+                                      help=f"Download {name}")
+    shown = st.sidebar.selectbox("View the text the agent read", [None] + list(ws.sources), key="preview",
+                                 format_func=lambda v: "Choose a file" if v is None else v)
+    if shown:
+        with st.sidebar.container(height=320, border=True):
+            for c in ws.chunks:
+                if c.source == shown:
+                    st.markdown(f"**{badge_text(c.location)}**")
+                    st.text(c.text)
     if ws.not_used:
         with st.sidebar.expander(f"{len(ws.not_used)} slide(s) or section(s) not used"):
             st.caption("These could not be searched or cited. Pictures and diagrams are not read (no OCR).")
