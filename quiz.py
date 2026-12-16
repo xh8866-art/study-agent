@@ -260,13 +260,17 @@ def generate_quiz(chunks: list[Chunk], per_chunk: int = 2, model: str | None = N
     return result
 
 
-def pick_chunks(chunks: list[Chunk], n: int) -> list[Chunk]:
+SPARE = {"single": 1.3, "multi": 1.7, "short": 1.5, "mixed": 1.6}   # extra passages, since some questions fail validation
+
+
+def pick_chunks(chunks: list[Chunk], n: int, kind: str = "single") -> list[Chunk]:
     """About n passages spread evenly across the notes, skipping tiny ones.
 
-    Picks 30% extra, since some generated questions fail validation.
+    Picks extra passages (30% for multiple choice, more for the kinds that fail the checks
+    more often), since some generated questions fail validation.
     """
     usable = [c for c in chunks if len(c.text.split()) >= MIN_CHUNK_WORDS]
-    want = min(len(usable), max(1, round(n * 1.3)))
+    want = min(len(usable), max(1, round(n * SPARE[kind])))
     if want >= len(usable):
         return usable
     return [usable[int(i * len(usable) / want)] for i in range(want)]

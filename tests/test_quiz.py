@@ -406,3 +406,10 @@ def test_cli_non_default_types_never_overwrite_the_tracked_sample_quiz(model, mo
     quiz.main(["1", "--type", "short", "--notes", str(tmp_path)])
     assert open("docs/sample_quiz.md").read() == before
     assert "Write a short answer" in capsys.readouterr().out
+
+
+def test_kinds_that_fail_the_checks_more_often_get_more_spare_passages():
+    chunks = [Chunk(f"a.md#c{i}-0", "a.md", f"C{i}", CHUNK.text) for i in range(40)]
+    sizes = {k: len(quiz.pick_chunks(chunks, 10, k)) for k in quiz.SPARE}
+    assert sizes == {"single": 13, "multi": 17, "short": 15, "mixed": 16}
+    assert len(quiz.pick_chunks(chunks, 10)) == 13           # the default is multiple choice

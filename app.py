@@ -34,8 +34,8 @@ UPLOAD_NOTICE = ("Files you upload are processed in this app's temporary storage
 
 STYLE = """
 <style>
-.block-container { max-width: 1080px; padding-top: 1.6rem; }
-[data-testid="stDeployButton"], #MainMenu, footer { display: none !important; }
+.block-container { max-width: 1080px; padding-top: 3.4rem; }
+[data-testid="stDeployButton"], .stAppDeployButton, [data-testid="stToolbar"], #MainMenu, footer { display: none !important; }
 .hero { background: linear-gradient(120deg, #4338CA 0%, #6D28D9 55%, #9333EA 100%); color: #fff;
         border-radius: 20px; padding: 1.7rem 2.1rem 1.5rem; margin: 0 0 1.4rem;
         box-shadow: 0 10px 30px rgba(79, 70, 229, .22); }
@@ -45,7 +45,11 @@ STYLE = """
         border-radius: 999px; padding: .22rem .8rem; font-size: .84rem; margin: 0 .45rem .3rem 0; }
 .brand { font-weight: 800; font-size: 1.15rem; letter-spacing: -.01em; margin: .1rem 0 .2rem; }
 .brand-sub { color: #6B7280; font-size: .85rem; margin-bottom: .6rem; }
-button[role="tab"] { font-size: 1rem !important; font-weight: 600 !important; padding: .65rem 1.2rem !important; }
+[data-baseweb="tab"] { padding: .7rem 1.3rem !important; }
+[data-baseweb="tab"] p { font-size: 1.05rem !important; font-weight: 600 !important; }
+[data-testid="stTabs"] button p { font-size: 1.08rem !important; font-weight: 600 !important; }
+[class*="st-key-example"] button { min-height: 3.8rem; }
+[class*="st-key-example"] button p { white-space: normal; }
 [data-testid="stVerticalBlockBorderWrapper"] { border-radius: 14px; }
 [data-testid="stMetric"] { background: #F6F7FB; border-radius: 14px; padding: .8rem 1rem; }
 [data-testid="stMetricLabel"] { color: #6B7280; }
@@ -339,9 +343,8 @@ def show_result(item: dict, i: int, version: int, state: dict) -> tuple[float, b
 
 def quiz_tab(ws, model, missing) -> None:
     st.write("Practice questions written from your notes. Every answer comes with the quote that proves it.")
-    left, right = st.columns([1, 2])
-    n = left.slider("Number of questions", 3, 10, 5, key="quiz_n")
-    label = right.radio("Question type", list(KIND_BY_LABEL), key="quiz_kind", horizontal=True,
+    n = st.slider("Number of questions", 3, 10, 5, key="quiz_n")
+    label = st.radio("Question type", list(KIND_BY_LABEL), key="quiz_kind", horizontal=True,
                         help="Choose how the questions are asked. Select-all questions are right only if every "
                              "correct option, and nothing else, is ticked. Short answers are graded by a model.")
     topic = st.text_input("Topic filter (optional)", key="quiz_topic", placeholder="For example: Parquet and columnar storage",
@@ -355,7 +358,8 @@ def quiz_tab(ws, model, missing) -> None:
             bar = st.progress(0.0, text="Writing questions...")
             try:
                 res = quiz.generate_quiz(
-                    quiz.pick_chunks(pool, n), per_chunk=1, model=model, kind=KIND_BY_LABEL[label],
+                    quiz.pick_chunks(pool, n, KIND_BY_LABEL[label]), per_chunk=1, model=model,
+                    kind=KIND_BY_LABEL[label],
                     progress=lambda d, t: bar.progress(d / max(t, 1), text=f"Passage {d} of {t}"))
             except Exception as err:  # noqa: BLE001
                 bar.empty()
