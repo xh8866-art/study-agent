@@ -32,6 +32,9 @@ def install(monkeypatch, fn):
     monkeypatch.setattr(llm, "chat", fn)
 
 
+GRADER_VERDICT = {"value": "correct"}
+
+
 def passage_of(messages):
     text = messages[-1]["content"]
     m = re.search(r"<passage>\n(.*?)\n</passage>", text, re.S) or re.search(r'"""\n(.*?)\n"""', text, re.S)
@@ -40,10 +43,22 @@ def passage_of(messages):
 
 def content_fake(messages, tools=None, model=None, max_tokens=0, temperature=0.0):
     """Answers guide and quiz prompts with valid JSON built from the passage itself."""
+    if messages[0]["content"].startswith("You grade"):
+        return {"content": json.dumps({"verdict": GRADER_VERDICT["value"], "feedback": "Scripted feedback."}),
+                "tool_calls": [], "usage": {"prompt_tokens": 50, "completion_tokens": 20}}
     passage = passage_of(messages)
     quote = " ".join(re.sub(r"[*_`#]", "", passage).split()[:10])
-    if "study points" in messages[-1]["content"]:
+    prompt = messages[-1]["content"]
+    if "study points" in prompt:
         body = {"points": [{"point": quote, "importance": "core", "evidence": quote}]}
+    elif "select all that apply" in prompt:
+        words = quote.split()
+        a, c = " ".join(words[:5]), " ".join(words[5:10])
+        body = {"questions": [{"question": f"Which of these appear near the start: {quote[:20]}?",
+                               "options": {"A": a, "B": "An unrelated claim", "C": c, "D": "Another wrong choice"},
+                               "answers": ["A", "C"], "evidence": {"A": a, "C": c}}]}
+    elif "short-answer" in prompt:
+        body = {"questions": [{"question": f"Complete the thought: {quote[:25]}?", "answer": quote, "evidence": quote}]}
     else:
         body = {"questions": [{"question": f"Which phrase starts this passage: {quote[:25]}?",
                                "options": {"A": quote, "B": "Something unrelated to it",
@@ -54,7 +69,7 @@ def content_fake(messages, tools=None, model=None, max_tokens=0, temperature=0.0
 
 def test_the_app_loads_with_sample_notes_and_three_tabs():
     at = new_app()
-    assert at.title[0].value.endswith("Study agent")
+    assert any("Study agent" in m.value and "hero-title" in m.value for m in at.markdown)
     assert [t.label for t in at.tabs] == ["Ask", "Study guide", "Quiz"]
     assert "5 file(s)" in at.sidebar.caption[0].value
 
@@ -163,3 +178,122 @@ def test_quiz_is_taken_and_scored(monkeypatch):
     at.button(key="quiz_check").click().run()
     assert any("Score: 2 / 3" in s.value for s in at.success)
     assert any("Evidence:" in m.value for m in at.markdown)
+
+
+# --- question types, grading and look ---------------------------------------------------------
+
+def make_quiz(at, kind_label, n=3):
+    at.tabs[2].slider(key="quiz_n").set_value(n)
+    at.tabs[2].radio(key="quiz_kind").set_value(kind_label)
+    at.tabs[2].button(key="quiz_go").click().run()
+    assert not at.exception, at.exception
+    return at.session_state["quiz"]
+
+
+def test_the_quiz_offers_every_question_type_and_explains_the_topic_box(monkeypatch):
+    install(monkeypatch, content_fake)
+    at = new_app()
+    assert at.tabs[2].radio(key="quiz_kind").options == [
+        "Multiple choice (one answer)", "Select all that apply", "Short answer", "Mixed"]
+    assert "not an instruction" in at.tabs[2].text_input(key="quiz_topic").help
+    assert at.tabs[2].text_input(key="quiz_topic").label == "Topic filter (optional)"
+
+
+def test_select_all_is_right_only_when_exactly_the_right_boxes_are_ticked(monkeypatch):
+    install(monkeypatch, content_fake)
+    at = new_app()
+    state = make_quiz(at, "Select all that apply")
+    assert {i["kind"] for i in state["items"]} == {"multi"}
+    version = state["version"]
+    for i, item in enumerate(state["items"]):
+        ticked = item["answers"] if i == 0 else item["answers"][:1]      # the last two are incomplete
+        for letter in ticked:
+            at.checkbox(key=f"q{version}-{i}-{letter}").check()
+    at.button(key="quiz_check").click().run()
+    assert not at.exception, at.exception
+    assert any("Score: 1 / 3" in s.value for s in at.success)
+    assert any("You picked:" in m.value for m in at.markdown)
+
+
+def test_short_answers_are_graded_by_the_model_and_scored_separately(monkeypatch):
+    install(monkeypatch, content_fake)
+    GRADER_VERDICT["value"] = "partly"
+    at = new_app()
+    state = make_quiz(at, "Short answer")
+    assert {i["kind"] for i in state["items"]} == {"short"}
+    version = state["version"]
+    for i, item in enumerate(state["items"]):
+        at.text_area(key=f"q{version}-{i}").set_value(item["answer"])
+    at.button(key="quiz_check").click().run()
+    assert not at.exception, at.exception
+    assert not at.success                                  # nothing in this quiz is marked by code
+    assert any("graded by a model, which can be wrong): 1.5 / 3" in i.value for i in at.info)
+    assert any("Model answer:" in m.value for m in at.markdown)
+    assert any("partly" in str(g["grade"]["verdict"]) for g in state["grades"].values())
+    GRADER_VERDICT["value"] = "correct"
+
+
+def test_a_failing_grader_leaves_the_answer_ungraded_instead_of_crashing(monkeypatch):
+    def chat(messages, **kw):
+        if messages[0]["content"].startswith("You grade"):
+            raise RuntimeError("grader down")
+        return content_fake(messages, **kw)
+    install(monkeypatch, chat)
+    at = new_app()
+    state = make_quiz(at, "Short answer", n=3)
+    version = state["version"]
+    at.text_area(key=f"q{version}-0").set_value(state["items"][0]["answer"])
+    at.button(key="quiz_check").click().run()
+    assert not at.exception, at.exception
+    assert state["grades"][0]["grade"]["verdict"] == "ungraded"
+    assert "grader down" not in state["grades"][0]["grade"]["feedback"]     # no raw error text
+    assert any("Not graded" in m.value for m in at.markdown)
+
+
+def test_a_blank_short_answer_is_marked_incorrect_without_asking_the_model(monkeypatch):
+    calls = []
+
+    def chat(messages, **kw):
+        calls.append(messages[0]["content"][:9])
+        return content_fake(messages, **kw)
+    install(monkeypatch, chat)
+    at = new_app()
+    state = make_quiz(at, "Short answer", n=3)
+    before = len(calls)
+    at.button(key="quiz_check").click().run()
+    assert "You grade" not in calls[before:] and all(g["grade"]["graded_by"] == "code" for g in state["grades"].values())
+
+
+def test_a_mixed_quiz_has_all_three_kinds_and_scores_each_part(monkeypatch):
+    install(monkeypatch, content_fake)
+    at = new_app()
+    state = make_quiz(at, "Mixed", n=6)
+    assert {i["kind"] for i in state["items"]} == {"single", "multi", "short"}
+    at.button(key="quiz_check").click().run()
+    assert not at.exception, at.exception
+    assert any("Score:" in s.value for s in at.success) and any("Short answers" in i.value for i in at.info)
+
+
+def test_citations_in_an_answer_also_appear_as_source_chips(monkeypatch):
+    install(monkeypatch, FakeModel([call("idempotency"), say(f"A task is idempotent if running it twice gives the same result. {CITE}")]).chat)
+    at = new_app()
+    at.chat_input[0].set_value("What is idempotency?").run()
+    assert any(m.value.startswith(":blue-badge[:material/description: week2\\_airflow\\_orchestration.md > Idempotency]")
+               for m in at.markdown)
+
+
+def test_example_questions_are_offered_on_an_empty_chat_and_can_be_clicked(monkeypatch):
+    install(monkeypatch, FakeModel([call("idempotency"), say(f"A task is idempotent if running it twice gives the same result. {CITE}")]).chat)
+    at = new_app()
+    assert [b.key for b in at.tabs[0].button] == ["example0", "example1", "example2"]
+    at.tabs[0].button(key="example0").click().run()
+    assert not at.exception and len(at.session_state["history"]) == 1
+    assert not [b for b in at.tabs[0].button]               # the examples go away once there is a chat
+
+
+def test_the_study_guide_is_shown_in_tiers_with_counts(monkeypatch):
+    install(monkeypatch, content_fake)
+    at = new_app()
+    at.tabs[1].button(key="guide_go").click().run()
+    assert not at.exception, at.exception
+    assert [m.label for m in at.tabs[1].metric] == ["Must know", "If time", "Passed the checks"]

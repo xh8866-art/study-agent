@@ -6,6 +6,7 @@ Everything shown is cited to the notes. The same code paths as the command-line
 tools: agent.run, study_guide.generate_guide, quiz.generate_quiz.
 """
 import os
+import re
 
 import streamlit as st
 
@@ -14,16 +15,68 @@ import llm
 import quiz
 import study_guide
 from tools import MIN_SCORE
-from verify import REFUSAL
+from verify import CITATION, REFUSAL
 from workspace import (MAX_FILE_BYTES, MAX_FILES, MB, build_workspace, not_used_lines,
                        workspace_from_uploads)
 
 SAMPLE_FOLDER = "sample_notes"
 MODEL_CHOICES = ["databricks-llama-4-maverick", "databricks-meta-llama-3-3-70b-instruct", "gemini-2.5-flash"]
 CREDENTIALS = {"databricks": ("DATABRICKS_HOST", "DATABRICKS_TOKEN"), "gemini": ("GEMINI_API_KEY",)}
+EXAMPLE_QUESTIONS = ["What is idempotency and why does it matter for retries?",
+                     "What is the difference between a transformation and an action in Spark?",
+                     "Why are columnar formats fast for analytic queries?"]
+GRADE_LABELS = {"correct": ("green", "Correct", 1.0), "partly": ("orange", "Partly correct", 0.5),
+                "incorrect": ("red", "Incorrect", 0.0), "ungraded": ("gray", "Not graded", 0.0)}
 UPLOAD_NOTICE = ("Files you upload are processed in this app's temporary storage and sent to the "
                  "selected model provider. If you use Gemini's free tier, Google may use prompts to improve "
                  "its models. Do not upload graded work or anything private unless your course's AI policy allows it.")
+
+
+STYLE = """
+<style>
+.block-container { max-width: 1080px; padding-top: 1.6rem; }
+[data-testid="stDeployButton"], #MainMenu, footer { display: none !important; }
+.hero { background: linear-gradient(120deg, #4338CA 0%, #6D28D9 55%, #9333EA 100%); color: #fff;
+        border-radius: 20px; padding: 1.7rem 2.1rem 1.5rem; margin: 0 0 1.4rem;
+        box-shadow: 0 10px 30px rgba(79, 70, 229, .22); }
+.hero-title { font-size: 2.15rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; margin: 0; }
+.hero-sub { font-size: 1.04rem; opacity: .93; margin: .5rem 0 1rem; max-width: 46rem; }
+.pill { display: inline-block; background: rgba(255,255,255,.17); border: 1px solid rgba(255,255,255,.25);
+        border-radius: 999px; padding: .22rem .8rem; font-size: .84rem; margin: 0 .45rem .3rem 0; }
+.brand { font-weight: 800; font-size: 1.15rem; letter-spacing: -.01em; margin: .1rem 0 .2rem; }
+.brand-sub { color: #6B7280; font-size: .85rem; margin-bottom: .6rem; }
+button[role="tab"] { font-size: 1rem !important; font-weight: 600 !important; padding: .65rem 1.2rem !important; }
+[data-testid="stVerticalBlockBorderWrapper"] { border-radius: 14px; }
+[data-testid="stMetric"] { background: #F6F7FB; border-radius: 14px; padding: .8rem 1rem; }
+[data-testid="stMetricLabel"] { color: #6B7280; }
+[data-testid="stChatMessage"] { border-radius: 14px; }
+blockquote { border-left: 3px solid #A5B4FC !important; color: #374151; }
+.stButton > button, .stDownloadButton > button { border-radius: 10px; font-weight: 600; }
+.foot { color: #9CA3AF; font-size: .82rem; text-align: center; margin: 2.4rem 0 .5rem; }
+</style>
+"""
+
+
+def badge_text(text: str) -> str:
+    """Escape the characters markdown would otherwise read inside a badge."""
+    return re.sub(r"([\\_*`\[\]])", r"\\\1", text)
+
+
+def source_badges(text: str) -> None:
+    """A row of source chips for every distinct [file > section] citation in `text`."""
+    cites = list(dict.fromkeys(CITATION.findall(text or "")))
+    if cites:
+        st.markdown("  ".join(f":blue-badge[:material/description: {badge_text(c)}]" for c in cites))
+
+
+def hero() -> None:
+    st.markdown(
+        '<div class="hero"><div class="hero-title">Study agent</div>'
+        '<div class="hero-sub">Ask questions about your own lecture notes and get answers cited to the source. '
+        f'If the notes do not say, it says so: &ldquo;{REFUSAL}&rdquo;</div>'
+        '<span class="pill">Cited answers</span><span class="pill">Tiered study guide</span>'
+        '<span class="pill">Practice quizzes</span><span class="pill">Checked by code, not just a model</span></div>',
+        unsafe_allow_html=True)
 
 
 @st.cache_resource(show_spinner="Indexing the sample notes...")
@@ -99,6 +152,8 @@ def show_answer(res) -> None:
         st.info(res.answer)
     else:
         st.markdown(res.answer or "")
+        source_badges(res.answer)
+        st.caption(":material/verified: Every sentence is cited and each citation was checked against your notes.")
     for q in res.quarantined:
         st.caption(f"Withheld a passage as suspicious: {q['citation']} ({', '.join(q['reasons'])})")
     with st.expander("How this was answered"):
@@ -124,7 +179,19 @@ def ask_tab(ws, model, missing, min_score) -> None:
         with st.chat_message("assistant"):
             show_answer(item["result"])
     question = st.chat_input("Ask about your notes", disabled=bool(missing))
+    intro = st.empty()
+    if not history:
+        with intro.container():
+            if st.session_state.get("source", "").startswith("Sample"):
+                st.markdown("**Try asking**")
+                cols = st.columns(len(EXAMPLE_QUESTIONS))
+                for i, (col, example) in enumerate(zip(cols, EXAMPLE_QUESTIONS)):
+                    if col.button(example, key=f"example{i}", disabled=bool(missing), use_container_width=True):
+                        question = example
+            else:
+                st.caption("Ask a question in the box below. Answers cite the file and the slide or section they came from.")
     if question:
+        intro.empty()
         with st.chat_message("user"):
             st.write(question)
         with st.chat_message("assistant"):
@@ -140,11 +207,18 @@ def ask_tab(ws, model, missing, min_score) -> None:
 
 # --- Study guide ---------------------------------------------------------------------
 
+def split_guide(text: str) -> tuple[str, dict[str, str]]:
+    """The rendered guide as (title and intro, {tier heading: body})."""
+    head, *rest = re.split(r"(?m)^## ", text)
+    return head, {p.split("\n", 1)[0].strip(): (p.split("\n", 1) + [""])[1] for p in rest}
+
+
 def guide_tab(ws, model, missing) -> None:
     st.write("A two-tier guide built from your notes. Every point is cited. "
              "The tiers are the model's judgement of each section on its own, so read them critically.")
-    topic = st.text_input("Topic (leave empty for the whole notes)", key="guide_topic")
-    if st.button("Build study guide", disabled=bool(missing), key="guide_go"):
+    topic = st.text_input("Topic (leave empty for the whole notes)", key="guide_topic",
+                          placeholder="For example: OLTP vs OLAP")
+    if st.button("Build study guide", disabled=bool(missing), key="guide_go", type="primary"):
         chunks, note = (study_guide.chunks_for_topic(topic, ws.units) if topic else (ws.units, ""))
         bar = st.progress(0.0, text="Reading sections...")
         try:
@@ -161,19 +235,119 @@ def guide_tab(ws, model, missing) -> None:
                                      study_guide.guide_metrics(result))
     if "guide" in st.session_state:
         text, m = st.session_state["guide"]
-        st.markdown(text)
+        head, tiers = split_guide(text)
+        title = head.splitlines()[0].lstrip("# ").strip()
+        left, right = st.columns([4, 1], vertical_alignment="center")
+        left.subheader(title)
+        right.download_button("Download", text, file_name="study_guide.md", icon=":material/download:",
+                              use_container_width=True)
+        if not tiers:
+            st.markdown(text.split("\n", 2)[-1])
+        else:
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Must know", m["must"])
+            c2.metric("If time", m["later"])
+            c3.metric("Passed the checks", f"{m['passed']} / {m['attempted']}")
+            for heading, body in tiers.items():
+                with st.container(border=True):
+                    st.markdown(f"#### {':material/priority_high:' if heading == 'Must know' else ':material/schedule:'} {heading}")
+                    st.markdown(body)
         st.caption(f"{m['passed']} of {m['attempted']} generated points passed the checks; "
                    f"{m['skipped']} section(s) skipped as suspicious.")
-        st.download_button("Download as Markdown", text, file_name="study_guide.md")
 
 
 # --- Quiz ----------------------------------------------------------------------------
 
+KIND_BY_LABEL = {label: kind for kind, label in quiz.KIND_LABELS.items()}
+KIND_HINT = {"multi": "Select all that apply", "short": "Write a short answer"}
+
+
+def show_question(item: dict, i: int, version: int) -> None:
+    kind = item.get("kind", "single")
+    with st.container(border=True):
+        tags = f":gray-badge[Question {i + 1}]" + (f" :violet-badge[{KIND_HINT[kind]}]" if kind in KIND_HINT else "")
+        st.markdown(tags)
+        st.markdown(f"**{item['question']}**")
+        if kind == "single":
+            st.radio("Answer", list(quiz.LETTERS), index=None, key=f"q{version}-{i}", label_visibility="collapsed",
+                     format_func=lambda letter, it=item: f"{letter}) {it['options'][letter]}")
+        elif kind == "multi":
+            for letter in quiz.LETTERS:
+                st.checkbox(f"{letter}) {item['options'][letter]}", key=f"q{version}-{i}-{letter}")
+        else:
+            st.text_area("Your answer", key=f"q{version}-{i}", label_visibility="collapsed", height=90,
+                         placeholder="Write your answer in your own words", max_chars=quiz.MAX_STUDENT_CHARS)
+
+
+def picked_for(item: dict, i: int, version: int):
+    kind = item.get("kind", "single")
+    if kind == "multi":
+        return [l for l in quiz.LETTERS if st.session_state.get(f"q{version}-{i}-{l}")]
+    return st.session_state.get(f"q{version}-{i}")
+
+
+def grade_short_answers(state: dict, model: str) -> None:
+    """Grade each typed answer once (again only if it changed). A failure leaves that answer ungraded."""
+    version = state["version"]
+    for i, item in enumerate(state["items"]):
+        if item.get("kind") != "short":
+            continue
+        text = (st.session_state.get(f"q{version}-{i}") or "").strip()
+        done = state["grades"].get(i)
+        if done and done["text"] == text:
+            continue
+        try:
+            grade = quiz.grade_short(item, text, model=model)
+        except Exception as err:  # noqa: BLE001
+            grade = {"verdict": "ungraded", "graded_by": "model",
+                     "feedback": f"The grader failed ({type(err).__name__}). Compare with the model answer yourself."}
+        state["grades"][i] = {"text": text, "grade": grade}
+
+
+def show_result(item: dict, i: int, version: int, state: dict) -> tuple[float, bool]:
+    """Show one marked question. Returns (points, was marked by code)."""
+    kind = item.get("kind", "single")
+    with st.container(border=True):
+        if kind == "short":
+            grade = state["grades"][i]["grade"]
+            color, label, points = GRADE_LABELS[grade["verdict"]]
+            st.markdown(f":gray-badge[Question {i + 1}] :{color}-badge[{label}] :gray-badge[graded by a model, can be wrong]"
+                        if grade["graded_by"] == "model" else f":gray-badge[Question {i + 1}] :{color}-badge[{label}]")
+            st.markdown(f"**{item['question']}**")
+            st.markdown(f"Your answer: {state['grades'][i]['text'] or '_(blank)_'}")
+            st.markdown(f"{grade['feedback']}")
+            st.markdown(f"**Model answer:** {item['answer']}")
+            st.markdown(f"> “{item['evidence']}”")
+            source_badges(f"[{item['citation']}]")
+            return points, False
+        picked = picked_for(item, i, version)
+        right = quiz.mark_choice(item, picked)
+        st.markdown(f":gray-badge[Question {i + 1}] " + (":green-badge[Correct]" if right else ":red-badge[Not quite]"))
+        st.markdown(f"**{item['question']}**")
+        if kind == "multi":
+            st.markdown(f"You picked: **{', '.join(picked) or 'nothing'}**. "
+                        f"Correct: **{', '.join(item['answers'])}**")
+            for letter in item["answers"]:
+                st.markdown(f"**{letter}) {item['options'][letter]}**  \n"
+                            f"Evidence: \"{item['evidence'][letter]}\"")
+        else:
+            st.markdown(f"Answer: **{item['answer']}) {item['options'][item['answer']]}**  \n"
+                        f"Evidence: \"{item['evidence']}\"")
+        source_badges(f"[{item['citation']}]")
+        return float(right), True
+
+
 def quiz_tab(ws, model, missing) -> None:
-    st.write("Multiple-choice questions written from your notes. Each answer comes with the quote that proves it.")
-    n = st.slider("Number of questions", 3, 10, 5, key="quiz_n")
-    topic = st.text_input("Topic (leave empty to sample the whole notes)", key="quiz_topic")
-    if st.button("Make a quiz", disabled=bool(missing), key="quiz_go"):
+    st.write("Practice questions written from your notes. Every answer comes with the quote that proves it.")
+    left, right = st.columns([1, 2])
+    n = left.slider("Number of questions", 3, 10, 5, key="quiz_n")
+    label = right.radio("Question type", list(KIND_BY_LABEL), key="quiz_kind", horizontal=True,
+                        help="Choose how the questions are asked. Select-all questions are right only if every "
+                             "correct option, and nothing else, is ticked. Short answers are graded by a model.")
+    topic = st.text_input("Topic filter (optional)", key="quiz_topic", placeholder="For example: Parquet and columnar storage",
+                          help="Picks which slides or sections the questions are drawn from, using the same search as "
+                               "the study guide. It is not an instruction: choose the question type above.")
+    if st.button("Make a quiz", disabled=bool(missing), key="quiz_go", type="primary"):
         pool, note = (study_guide.chunks_for_topic(topic, ws.units) if topic else (ws.units, ""))
         if note:
             st.info(note)
@@ -181,7 +355,7 @@ def quiz_tab(ws, model, missing) -> None:
             bar = st.progress(0.0, text="Writing questions...")
             try:
                 res = quiz.generate_quiz(
-                    quiz.pick_chunks(pool, n), per_chunk=1, model=model,
+                    quiz.pick_chunks(pool, n), per_chunk=1, model=model, kind=KIND_BY_LABEL[label],
                     progress=lambda d, t: bar.progress(d / max(t, 1), text=f"Passage {d} of {t}"))
             except Exception as err:  # noqa: BLE001
                 bar.empty()
@@ -189,7 +363,7 @@ def quiz_tab(ws, model, missing) -> None:
                 return
             bar.empty()
             st.session_state["quiz"] = {"items": res.items[:n], "version": st.session_state.get("quiz", {}).get("version", 0) + 1,
-                                        "checked": False}
+                                        "checked": False, "grades": {}}
     state = st.session_state.get("quiz")
     if not state:
         return
@@ -198,28 +372,36 @@ def quiz_tab(ws, model, missing) -> None:
         return
     version = state["version"]
     for i, item in enumerate(state["items"]):
-        st.markdown(f"**{i + 1}. {item['question']}**")
-        st.radio("Answer", list(quiz.LETTERS), index=None, key=f"q{version}-{i}", label_visibility="collapsed",
-                 format_func=lambda letter, it=item: f"{letter}) {it['options'][letter]}")
-    if st.button("Check answers", key="quiz_check"):
+        show_question(item, i, version)
+    if st.button("Check answers", key="quiz_check", type="primary"):
         state["checked"] = True
+        if any(it.get("kind") == "short" for it in state["items"]):
+            with st.spinner("Grading your short answers..."):
+                grade_short_answers(state, model)
     if state["checked"]:
-        score = 0
+        st.divider()
+        score = marked = 0
+        short_points = short_total = 0.0
         for i, item in enumerate(state["items"]):
-            picked = st.session_state.get(f"q{version}-{i}")
-            right = picked == item["answer"]
-            score += right
-            icon = "✅" if right else "❌"
-            st.markdown(f"{icon} **{i + 1}.** Answer: **{item['answer']}) {item['options'][item['answer']]}**  \n"
-                        f"Evidence: \"{item['evidence']}\" [{item['citation']}]")
-        st.success(f"Score: {score} / {len(state['items'])}")
+            points, by_code = show_result(item, i, version, state)
+            if by_code:
+                score += points
+                marked += 1
+            else:
+                short_points += points
+                short_total += 1
+        if marked:
+            st.success(f"Score: {int(score)} / {marked}")
+        if short_total:
+            st.info(f"Short answers (graded by a model, which can be wrong): {short_points:g} / {int(short_total)}")
 
 
 def main() -> None:
     st.set_page_config(page_title="Study agent", page_icon="📚", layout="wide")
-    st.title("📚 Study agent")
-    st.caption("Answers, study guides and quizzes from your own notes, cited to the source. "
-               f"If the notes do not say, it says so: \"{REFUSAL}\"")
+    st.markdown(STYLE, unsafe_allow_html=True)
+    st.sidebar.markdown('<div class="brand">📚 Study agent</div>'
+                        '<div class="brand-sub">Cited answers from your own notes</div>', unsafe_allow_html=True)
+    hero()
     ws, model, missing, min_score = sidebar()
     ask, guide, quiz_ = st.tabs(["Ask", "Study guide", "Quiz"])
     with ask:
@@ -228,6 +410,8 @@ def main() -> None:
         guide_tab(ws, model, missing)
     with quiz_:
         quiz_tab(ws, model, missing)
+    st.markdown('<div class="foot">Answers are checked by code against your notes. The model can still be wrong: '
+                'check the cited source before you rely on it.</div>', unsafe_allow_html=True)
 
 
 main()
