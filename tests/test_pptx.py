@@ -58,13 +58,13 @@ def test_image_only_hidden_and_sparse_slides_are_reported_not_loaded(tmp_path):
         add_image_slide(prs)                                               # slide 2: no text
         hidden = add_text_slide(prs, "Spare slide", BULLETS)               # slide 3: hidden
         hidden._element.set("show", "0")
-        add_text_slide(prs, "Agenda", ["Intro"])                           # slide 4: 2 words
+        add_text_slide(prs, "Agenda", ["Intro"])                           # slide 4: filler
     skipped = []
     secs = load_pptx(deck(tmp_path / "s.pptx", extra=extra), skipped=skipped)
     assert [s.location for s in secs] == ["slide 1: Real content"]
     reasons = {s.location: s.reason for s in skipped}
     assert reasons["slide 2"].startswith("no text") and reasons["slide 3"] == "hidden slide"
-    assert reasons["slide 4: Agenda"] == "under 4 words of text"
+    assert reasons["slide 4: Agenda"].startswith("filler slide")
     assert len(skipped) == 3
 
 

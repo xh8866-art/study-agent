@@ -153,7 +153,7 @@ def mixed_deck(tmp_path):
 
 def test_the_workspace_lists_unused_slides_with_reasons(mixed_deck):
     reasons = {reason: len(locs) for _, reason, locs in group_not_used(mixed_deck.not_used)}
-    assert reasons == {"no text, probably an image (OCR is not supported)": 12, "under 4 words of text": 1}
+    assert reasons == {"no text, probably an image (OCR is not supported)": 12, "filler slide (thank you, questions, agenda)": 1}
     assert len(mixed_deck.chunks) == 30
 
 
@@ -201,16 +201,26 @@ def short_deck(tmp_path, *slides):
     return folder
 
 
-def test_a_slide_needs_four_words_not_ten(tmp_path):
+def test_a_slide_needs_two_words_and_filler_slides_are_skipped(tmp_path):
     folder = short_deck(tmp_path,
-                        ("Late work", ["10% per day"]),            # 5 words: a real one-line fact
-                        ("Late", ["10% per day"]),                 # exactly 4
-                        ("Questions?", ["Thank you"]),             # 3
-                        ("Break", []))                             # 1
+                        ("Exam", ["Not cumulative"]),              # 3 words: a real one-line fact
+                        ("Not cumulative", []),                    # 2 words: still a fact
+                        ("Late", []),                              # 1 word
+                        ("Questions?", ["Thank you"]),             # filler
+                        ("Break", []))                             # filler
     ws = build_workspace(folder)
-    assert [c.location for c in ws.chunks] == ["slide 1: Late work", "slide 2: Late"]
-    assert {r for _, r, _ in group_not_used(ws.not_used)} == {"under 4 words of text"}
-    assert [l for _, _, locs in group_not_used(ws.not_used) for l in locs] == ["slide 3: Questions?", "slide 4: Break"]
+    assert [c.location for c in ws.chunks] == ["slide 1: Exam", "slide 2: Not cumulative"]
+    reasons = {l: r for _, r, locs in group_not_used(ws.not_used) for l in locs}
+    assert reasons["slide 3: Late"] == "under 2 words of text"
+    assert reasons["slide 4: Questions?"].startswith("filler") and reasons["slide 5: Break"].startswith("filler")
+    ws.close()
+
+
+def test_filler_is_only_skipped_when_short(tmp_path):
+    folder = short_deck(tmp_path, ("Agenda", ["Grading policy, late work and the final exam are covered today"]),
+                        ("Thank you", ["Office hours Tuesday 3pm in room 204"]))
+    ws = build_workspace(folder)
+    assert len(ws.chunks) == 2        # long enough to carry content, so kept
     ws.close()
 
 
@@ -230,11 +240,11 @@ def test_a_short_slide_joins_its_neighbours_for_the_guide_and_quiz(tmp_path):
     ws.close()
 
 
-def test_markdown_sections_keep_the_ten_word_floor(tmp_path):
+def test_markdown_sections_need_four_words(tmp_path):
     folder = tmp_path / "md"
     folder.mkdir()
-    (folder / "n.md").write_text("# Title line\n\n## Grain\nOne row per order line.\n\n## Long\n" + "word " * 12 + "\n")
+    (folder / "n.md").write_text("# Title line\n\n## Grain\nOne row each.\n\n## Exam\nThe exam is not cumulative.\n")
     ws = build_workspace(folder)
-    assert [c.location for c in ws.chunks] == ["Long"]
-    assert {r for _, r, _ in group_not_used(ws.not_used)} == {"under 10 words of text"}
+    assert [c.location for c in ws.chunks] == ["Exam"]
+    assert {r for _, r, _ in group_not_used(ws.not_used)} == {"under 4 words of text"}
     ws.close()

@@ -19,8 +19,12 @@ from pypdf import PdfReader
 
 from guard import strip_hidden
 
-MIN_WORDS = 10        # drop tiny fragments such as a title line with no real content
-MIN_WORDS_SLIDE = 4   # slides and PDF pages: a short slide can be a real one-line fact, so the floor is lower
+MIN_WORDS = 4         # Markdown, text, Word: drop fragments such as a heading with one stray word under it
+MIN_WORDS_SLIDE = 2   # slides and PDF pages: a short slide can be a real fact ("Not cumulative"), so the floor is lower
+# Titles of slides that carry no content. Only skipped when the slide is short (see _is_filler).
+FILLER_TITLES = {"thank you", "thanks", "thank you questions", "questions", "any questions", "questions and answers",
+                 "qa", "q and a", "agenda", "the end", "end", "break", "contact", "contact me"}
+FILLER_MAX_WORDS = 6
 SUPPORTED = {".md", ".txt", ".pdf", ".docx", ".pptx"}
 
 
@@ -38,12 +42,25 @@ class Skipped:
     reason: str
 
 
+def _is_filler(text: str) -> bool:
+    """A short slide whose title is "Thank you", "Questions?", "Agenda" and the like."""
+    if len(text.split()) > FILLER_MAX_WORDS:
+        return False
+    title = re.sub(r"[^a-z0-9 ]+", " ", text.strip().split("\n", 1)[0].lower().replace("&", " and "))
+    title = " ".join(title.split())
+    whole = " ".join(re.sub(r"[^a-z0-9 ]+", " ", text.lower().replace("&", " and ")).split())
+    return title in FILLER_TITLES or whole in FILLER_TITLES or bool(re.fullmatch(r"(page|slide)? ?\d+( ?(of|/) ?\d+)?", whole))
+
+
 def _keep(sections: list[Section], skipped: list[Skipped] | None = None,
-          min_words: int = MIN_WORDS) -> list[Section]:
+          min_words: int = MIN_WORDS, filler: bool = False) -> list[Section]:
     kept = []
     for s in sections:
         words = len(s.text.split())
-        if words >= min_words:
+        if filler and words and _is_filler(s.text):
+            if skipped is not None:
+                skipped.append(Skipped(s.source, s.location, "filler slide (thank you, questions, agenda)"))
+        elif words >= min_words:
             kept.append(s)
         elif skipped is not None and words:   # empty ones are reported by the loader that knows why
             skipped.append(Skipped(s.source, s.location, f"under {min_words} words of text"))
@@ -125,7 +142,7 @@ def load_pdf(path: Path, sanitize: bool = True, skipped: list[Skipped] | None = 
                     stacklevel=2,
                 )
         sections.append(Section(path.name, f"page {i}", text))
-    return _keep(sections, skipped, MIN_WORDS_SLIDE)
+    return _keep(sections, skipped, MIN_WORDS_SLIDE, filler=True)
 
 
 # --- PowerPoint -----------------------------------------------------------------------------
@@ -183,7 +200,7 @@ def load_pptx(path: Path, sanitize: bool = True, skipped: list[Skipped] | None =
         if not text:
             skip(f"slide {i}", "no text, probably an image (OCR is not supported)")
         sections.append(Section(path.name, location, text))
-    return _keep(sections, skipped, MIN_WORDS_SLIDE)
+    return _keep(sections, skipped, MIN_WORDS_SLIDE, filler=True)
 
 
 LOADERS = {".md": load_markdown, ".txt": load_text,
