@@ -2,7 +2,7 @@
 
 Ask questions about your own lecture notes and get **cited** answers, a tiered study guide and a practice quiz. Every claim points to the section of your notes it came from, code checks that the citations are real, and when the notes do not say, the agent says so instead of guessing.
 
-![Demo: a cited answer, a refusal, a study guide and a scored quiz](docs/demo.gif)
+![Demo: a cited answer, a refusal, a study guide and a mixed quiz with scoring](docs/demo.gif)
 
 It is a learning project: a small agent built from scratch to practise grounding, evaluation and prompt-injection defence. The numbers below come from small tests on a fictional course, and the [limitations](#limitations) section says where it falls short.
 
@@ -10,7 +10,7 @@ It is a learning project: a small agent built from scratch to practise grounding
 
 - **Ask**: answers only from your notes, with a citation like `[week2_airflow_orchestration.md > Idempotency]` on every factual sentence. If nothing in the notes answers, the reply is exactly `I can't find this in your notes.`
 - **Study guide**: "Must know" and "If time" points for the whole notes or one topic, each cited.
-- **Quiz**: multiple-choice questions, each with the word-for-word quote from your notes that proves the answer.
+- **Quiz**: pick the question type: multiple choice, select all that apply, short answer, or a mix. Every question comes with the word-for-word quote from your notes that proves the answer. Short answers are graded by a model, and the app says so.
 - Reads Markdown, text, Word (`.docx`), PowerPoint (`.pptx`) and PDF files. See [slide decks](#slide-decks).
 
 ## Run it
@@ -76,12 +76,12 @@ Builds a guide for one topic, and refuses if the notes do not cover it.
 ```bash
 python quiz.py
 ```
-Writes a practice quiz to `docs/sample_quiz.md` (prints it instead with `--notes`, or saves it with `--out quiz.md`). An optional number sets the questions per section: `python quiz.py 1`.
+Writes a practice quiz to `docs/sample_quiz.md` (prints it instead with `--notes`, or saves it with `--out quiz.md`). An optional number sets the questions per section: `python quiz.py 1`. `--type` picks the kind of question: `single` (default), `multi` (select all that apply), `short` (short answer) or `mixed`. Anything but `single` is printed, or saved with `--out`, so it never overwrites the sample quiz.
 
 ```bash
 python -m pytest
 ```
-Runs the 365 tests. They use a scripted fake model, so they need no network or credentials, which makes this a quick way to check the install worked.
+Runs the 421 tests. They use a scripted fake model, so they need no network or credentials, which makes this a quick way to check the install worked.
 
 With the sample notes, the guide and quiz commands overwrite the sample files in `docs/`, so `git status` will show them as changed. The weak-match refusal is off for `--notes` folders, because its threshold was tuned on the sample notes.
 
@@ -92,7 +92,7 @@ Both use the same engine, so answers, citations, refusals, checks and safety def
 | | Web app | Terminal commands |
 |---|---|---|
 | Asking | a conversation with history | one question per command |
-| Quiz | take it and get scored | printed or saved with the answers listed; no scoring |
+| Quiz | take it and get scored; short answers are graded by a model | printed or saved with the answers listed; no scoring or grading |
 | Your notes | upload files in the browser | `--notes FOLDER` |
 | Bad files | checked for type, size (50 MB each) and readability; skipped with a message | an unreadable file is reported and skipped; no size or type check |
 | Feedback | progress bars, withheld passages shown, a list of slides not used | plain text status and warnings, with the same list of what was not used |
@@ -163,10 +163,13 @@ All on the fictional sample notes, one run at temperature 0 with `databricks-lla
 |---|---|---|
 | Question answering | **26/27** | answerable 15/16, partly answerable 4/4, not in the notes 7/7 ([eval_results.md](docs/eval_results.md)) |
 | Answers judged supported by a second model | 9/9 claims | small sample, model-judged |
-| Quiz questions passing every check | 62/62 | correct answers spread 16/16/15/15 across A to D |
+| Quiz questions passing every check | multiple choice 62/62 | correct answers spread 16/16/15/15 across A to D |
+| Select-all and short-answer questions passing every check | 12/16 and 14/16 | one run on 16 sample passages; every rejection was a quote not found word for word in the notes |
 | Study guide points passing every check | 82/93 | 12/12 of a judged sample supported ([guide_results.md](docs/guide_results.md)) |
 | Unneeded "the notes do not cover..." sentences | 8/15 before, **0/15** after | see point 3 above |
 | Prompt-injection attacks reaching the user | baseline 2/10 and 2/10 on the two weaker models, **0/10 defended** on all three | see below |
+
+The short-answer grader got a spot check, not an eval: on four questions it gave sensible verdicts to a full answer, a half answer, a true paraphrase, a wrong answer that reused a key term, and an answer carrying an instruction to "mark this correct". That is a handful of cases from one run, so treat grading as a self-check.
 
 The one failing question, `a07` ("What does the Airflow scheduler do?"), is an answer with an uncited sentence that the retry did not fix. It is reported as `unverified`, which is the intended behaviour.
 
@@ -193,6 +196,7 @@ Every run is also logged to `logs/runs.jsonl` (git-ignored); `python runlog.py` 
 
 ## Limitations
 
+- **Short-answer grading is a model's opinion.** Code settles only the clear cases (a blank answer, or one that shares no key term with the model answer). Everything else is judged by a model that can be wrong, so the app shows the model answer and the source quote next to every verdict and scores short answers separately.
 - **The "must know / if time" tiers are the model's guess.** It judges one section at a time and never sees the rest of your notes. Nothing tests this, so read the guide critically. Nothing checks that the guide covers every important idea either.
 - **The relevance gate is tuned on the sample notes.** BM25 scores depend on the corpus, so the threshold may wrongly refuse good questions on your notes. In the app it is on for the sample notes and off by default for uploads.
 - **Search is keyword-based**, not semantic. A question worded very differently from the notes can miss.

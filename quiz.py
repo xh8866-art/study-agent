@@ -299,7 +299,7 @@ Source quote from the notes: {evidence}
 </student_answer>
 
 Grade the student's answer against the model answer and the source quote only. Reply as JSON:
-{{"verdict": "correct", "feedback": "one short sentence on what is right or missing"}}
+{{"verdict": "correct", "feedback": "one short sentence to the student, using \"you\", on what is right or missing"}}
 
 "verdict" is one of:
 - "correct": it states the key idea(s) of the model answer, in any wording.

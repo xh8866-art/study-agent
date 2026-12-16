@@ -177,12 +177,7 @@ def show_answer(res) -> None:
 
 def ask_tab(ws, model, missing, min_score) -> None:
     history = st.session_state.setdefault("history", [])
-    for item in history:
-        with st.chat_message("user"):
-            st.write(item["question"])
-        with st.chat_message("assistant"):
-            show_answer(item["result"])
-    question = st.chat_input("Ask about your notes", disabled=bool(missing))
+    question = st.chat_input("Ask about your notes", disabled=bool(missing))   # stays at the top of the tab
     intro = st.empty()
     if not history:
         with intro.container():
@@ -194,6 +189,11 @@ def ask_tab(ws, model, missing, min_score) -> None:
                         question = example
             else:
                 st.caption("Ask a question in the box below. Answers cite the file and the slide or section they came from.")
+    for item in history:
+        with st.chat_message("user"):
+            st.write(item["question"])
+        with st.chat_message("assistant"):
+            show_answer(item["result"])
     if question:
         intro.empty()
         with st.chat_message("user"):
